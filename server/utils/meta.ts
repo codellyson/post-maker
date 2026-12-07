@@ -19,7 +19,7 @@ export async function graph<T = Record<string, unknown>>(path: string, params: P
 
 export function requireMetaApp(env: Env) {
   if (!env.META_APP_ID || !env.META_APP_SECRET) throw createError({ statusCode: 503, statusMessage: 'Publishing is not set up yet: the Meta app ID and secret are missing.' })
-  return { id: env.META_APP_ID, secret: env.META_APP_SECRET }
+  return { id: env.META_APP_ID, secret: env.META_APP_SECRET, config: env.META_CONFIG_ID }
 }
 
 export type Publish = { facebook?: PublishTarget; instagram?: PublishTarget }

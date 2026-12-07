@@ -17,6 +17,7 @@ export type Env = {
   CRED_KEY?: string
   META_APP_ID?: string
   META_APP_SECRET?: string
+  META_CONFIG_ID?: string
   DEV_SHOW_CODE?: string
 }
 
