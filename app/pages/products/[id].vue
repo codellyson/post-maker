@@ -112,6 +112,27 @@ const loadError = ref('')
 function reload() { loadError.value = ''; load().catch(e => (loadError.value = errorText(e))) }
 onMounted(reload)
 const blur = (e: Event) => (e.target as HTMLElement).innerText.trim()
+const logoBusy = ref(false)
+async function uploadLogo(e: Event) {
+  const input = e.target as HTMLInputElement
+  const f = input.files?.[0]
+  if (!f) return
+  logoBusy.value = true
+  try {
+    const form = new FormData()
+    form.append('file', f)
+    await $fetch(`/api/products/${id.value}/logo`, { method: 'POST', body: form })
+    toast('Logo saved. Every post from now on uses it.')
+    await load()
+  } catch (err) {
+    toast(errorText(err))
+  } finally {
+    logoBusy.value = false
+    input.value = ''
+  }
+}
+const pages = ref<{ page_id: string; name: string; ig_username: string | null }[]>([])
+onMounted(() => $fetch<{ pages: { page_id: string; name: string; ig_username: string | null }[] }>('/api/meta/pages').then(r => (pages.value = r.pages)).catch(() => {}))
 </script>
 
 <template>
@@ -136,6 +157,16 @@ const blur = (e: Event) => (e.target as HTMLElement).innerText.trim()
         <label class="flex items-center gap-3 text-[17px]">
           <input type="checkbox" class="size-[18px] flex-none accent-cyan" :checked="!!data.product.memory.instagram" @change="e => save({ instagram: (e.target as HTMLInputElement).checked }, (e.target as HTMLInputElement).checked ? 'Instagram on. New posts get a caption.' : 'Instagram off. New posts skip it.')">
           also write Instagram captions
+        </label>
+        <label class="field" for="fb-page">publishes to
+          <select id="fb-page" class="input" :value="data.product.fbPageId ?? ''" @change="e => save({ fbPageId: (e.target as HTMLSelectElement).value || null }, 'Publishing target saved.')">
+            <option value="">no page: post by hand</option>
+            <option v-for="p in pages" :key="p.page_id" :value="p.page_id">{{ p.name }}{{ p.ig_username ? ` + instagram @${p.ig_username}` : '' }}</option>
+          </select>
+        </label>
+        <p v-if="!pages.length" class="m-0 text-[15px] text-ink-3">Connect Facebook on the <NuxtLink to="/team" class="text-ink-2">team page</NuxtLink> to publish from here.</p>
+        <label class="field" for="per-week">posts per week
+          <input id="per-week" class="input max-w-[120px]" type="number" min="1" max="14" :value="data.product.postsPerWeek" @change="e => save({ postsPerWeek: Number((e.target as HTMLInputElement).value) }, 'The weekly batch will write that many.')">
         </label>
       </section>
       <section class="grid content-start gap-4">
@@ -200,6 +231,13 @@ const blur = (e: Event) => (e.target as HTMLElement).innerText.trim()
         <div class="flex flex-wrap items-center gap-1.5">
           <i v-for="c in data.product.memory.brand?.colours ?? []" :key="c" class="size-12" :style="{ background: c }" :title="c" />
           <span class="ml-2 text-[13px] text-ink-3">{{ (data.product.memory.brand?.fonts ?? []).join(', ') || 'no fonts read yet' }}, taken from the site</span>
+        </div>
+        <div class="flex flex-wrap items-center gap-3.5">
+          <img v-if="data.product.memory.brand?.logoKey" :src="`/api/products/${data.product.id}/logo?v=${data.product.memory.brand.logoAt ?? 0}`" alt="Logo" class="size-14 bg-white object-contain p-1.5">
+          <span v-else class="text-[15px] text-ink-3">No logo found on the site.</span>
+          <label class="btn btn-ghost btn-sm cursor-pointer" :class="{ 'pointer-events-none opacity-45': logoBusy }" :aria-busy="logoBusy" for="logo-upload">{{ data.product.memory.brand?.logoKey ? 'replace logo' : 'add logo' }}</label>
+          <input id="logo-upload" type="file" accept="image/png,image/svg+xml,image/jpeg,image/webp" class="sr-only" @change="uploadLogo">
+          <span class="text-[13px] text-ink-3">It signs every post.</span>
         </div>
         <h2 class="m-0 border-b-[1.5px] border-cyan pb-3 text-[30px] leading-none font-light text-cyan">angles already used</h2>
         <p class="m-0 max-w-[70ch] text-ink-2">{{ (data.product.memory.anglesUsed ?? []).slice(-12).map(a => a.title).join(' · ') || 'None yet. It won’t repeat an angle it has used recently.' }}</p>

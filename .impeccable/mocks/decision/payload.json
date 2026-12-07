@@ -1,0 +1,43 @@
+{
+  "title": "Post maker landing page: choose the structure",
+  "question": "Same Metro tiles world as the app. Which way should the page be built?",
+  "options": [
+    {
+      "id": "assigned",
+      "kind": "assigned",
+      "kicker": "THE ROLL",
+      "label": "The five-minute visit",
+      "thesis": "The page walks one real visit, open to posted, as a short run of tiles.",
+      "palette": ["#000000", "#00bde3", "#e6007e", "#a4e600", "#f09609"],
+      "materials": ["flat colour tiles", "giant light lowercase type"],
+      "viewport": "Giant 'post maker' pivot, a one-line offer, the link field to start, then 09:00 open, 09:01 copy, 09:03 posted as tiles in time order.",
+      "risk": "Reads as a how-it-works strip if the tiles carry instructions instead of real posts.",
+      "html": ".impeccable/mocks/decision/assigned.html"
+    },
+    {
+      "id": "start-screen",
+      "kind": "dealt",
+      "label": "Start screen",
+      "thesis": "The whole page is one board of live tiles, each tile one reason, the sign-up tile among them.",
+      "palette": ["#000000", "#00bde3", "#e6007e", "#a4e600", "#a259ff"],
+      "materials": ["mixed-size live tiles", "flip faces"],
+      "viewport": "Pivot header over a mosaic: a wide cyan tile holding the link field, real post tiles, a 'never posts for you' tile, platform and Mac app tiles.",
+      "risk": "A mosaic of equal weight can bury the one action unless the sign-up tile clearly leads.",
+      "html": ".impeccable/mocks/decision/start-screen.html"
+    },
+    {
+      "id": "one-post",
+      "kind": "dealt",
+      "label": "One post, every feed",
+      "thesis": "One real post leads, then fans out into its Facebook, X and LinkedIn versions side by side.",
+      "palette": ["#000000", "#e6007e", "#ffffff", "#00bde3"],
+      "materials": ["one hero tile", "light feed frames"],
+      "viewport": "Pivot header, Fillie's 'box six at 22:52' as a huge magenta tile, its three platform versions beside it, the link field under the offer.",
+      "risk": "Leans on one product's example; it has to read as 'yours too', not as a Fillie ad.",
+      "html": ".impeccable/mocks/decision/one-post.html"
+    }
+  ],
+  "reroll": true,
+  "steer": true,
+  "buildPath": { "value": "code" }
+}

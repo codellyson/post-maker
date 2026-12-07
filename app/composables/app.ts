@@ -4,6 +4,8 @@ type Me = { email: string; role: string; workspace: { id: string; name: string }
 
 export const useMe = () => useState<Me | null>('me', () => null)
 export const useProducts = () => useState<Product[]>('products', () => [])
+// False until the product list has loaded once, so pages don't flash "no products yet" while it loads.
+export const useProductsLoaded = () => useState('products-loaded', () => false)
 // The product shown in the pivot header and on Today.
 export const useCurrent = () => useState<string | null>('current', () => null)
 
@@ -20,6 +22,7 @@ export async function loadMe() {
 export async function loadProducts() {
   const products = useProducts()
   products.value = await $fetch<Product[]>('/api/products')
+  useProductsLoaded().value = true
   const current = useCurrent()
   if (!current.value || !products.value.some(p => p.id === current.value)) current.value = products.value[0]?.id ?? null
   return products.value

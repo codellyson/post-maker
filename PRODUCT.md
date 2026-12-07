@@ -35,7 +35,7 @@ Competitors either turn git commits into text posts (for developers) or turn a p
 
 ## Capabilities and Constraints
 
-- **Never auto-posts.** No platform APIs, no scheduling. Auto-posting got the owner's account banned once. Not negotiable.
+- **Publishes only what the team approves.** Changed by the owner on 2026-12-06. Before, it never auto-posted, because auto-posting once got the owner's account banned. Real use showed that copying 13 posts into Business Suite by hand was the biggest cost, and Business Suite has no bulk upload for posts. Now approved posts are scheduled through Meta's official Pages and Instagram APIs: Facebook natively, and Instagram by Post maker's scheduler. Nothing unapproved is ever published, and copying by hand still works.
 - Formats: carousel (LinkedIn, Instagram), short clip with burned-in captions, single close-up image; sizes 16:9, 1:1, 4:5, 9:16.
 - A quality check drops weak posts (generic, banned words, unverifiable claims) before anyone sees them, and flags posts that use example details.
 - Undecided: where it runs, image templates vs generated per post, pricing, whether other teams will pay.
@@ -54,6 +54,6 @@ Competitors either turn git commits into text posts (for developers) or turn a p
 
 1. Quality over volume: a few posts worth posting beat many worth skipping.
 2. Show the real product, never a generic stock look.
-3. The person posts. The tool prepares and steps aside.
+3. A person approves. The tool prepares, and publishes only what was approved.
 4. Respect the five-minute visit: the best post is the first thing on screen.
 5. Honest by default: flag anything someone could not check.

@@ -5,10 +5,12 @@ import type { Post } from '#shared/types'
 // carousel as swipeable slides (LinkedIn, Instagram) or a 2x2 grid (X); `tall` for 4:5 feeds.
 const props = defineProps<{ post: Post; productId: string; name: string; brand: Brand; mode?: 'swipe' | 'grid' | 'still'; tall?: boolean; slide?: number; paused?: boolean; aspect?: string }>()
 const emit = defineEmits<{ slide: [n: number] }>()
-const vars = computed(() => ({ '--pv-ground': props.brand.ground, '--pv-ink': props.brand.ink, '--pv-accent': props.brand.accent, '--pv-font': `'${props.brand.font}'` }))
+const vars = computed(() => ({ '--pv-ground': props.brand.ground, '--pv-ink': props.brand.ink, '--pv-accent': props.brand.accent, '--pv-on': props.brand.on, '--pv-mark': props.brand.mark, '--pv-font': `'${props.brand.font}'`, '--pv-display': `'${props.brand.display}'` }))
 const v = computed(() => props.post.visual)
 const bg = (shot?: string): Record<string, string> => (shot ? { backgroundImage: `url(${shotUrl(props.productId, shot)})` } : {})
 const accent = accentHtml
+// Repeated lines fade in until the last one, which is full strength.
+const fade = (k: number, n: number) => (n <= 1 ? 1 : 0.14 + (0.86 * k) / (n - 1))
 const i = computed(() => props.slide ?? 0)
 const count = computed(() => (v.value.format === 'carousel' ? v.value.slides.length : 0))
 // A recorded clip plays the real video; its caption follows the video's clock.
@@ -20,7 +22,7 @@ const caption = computed(() => {
   return [...v.value.frames].reverse().find(f => (f.at ?? 0) <= t)?.cap ?? v.value.frames[0]?.cap ?? ''
 })
 watch(() => props.paused, p => (p ? video.value?.pause() : video.value?.play().catch(() => {})))
-useHead(() => ({ link: props.brand.fontUrl ? [{ rel: 'stylesheet', href: props.brand.fontUrl, key: `font-${props.brand.font}`, crossorigin: 'anonymous' }] : [] }))
+useHead(() => ({ link: [props.brand.fontUrl, props.brand.displayUrl].filter((u): u is string => !!u).map(href => ({ rel: 'stylesheet', href, key: `font-${href}`, crossorigin: 'anonymous' as const })) }))
 </script>
 
 <template>
@@ -29,12 +31,12 @@ useHead(() => ({ link: props.brand.fontUrl ? [{ rel: 'stylesheet', href: props.b
     <template v-if="v.format === 'carousel'">
       <div v-if="mode === 'grid'" class="pv-grid">
         <template v-for="(s, k) in v.slides.slice(0, 4)" :key="k">
-          <PostSlide :s="s" :bg="bg" :name="name" />
+          <PostSlide :s="s" :bg="bg" :name="name" :paper="v.look === 'paper'" :logo="brand.logo" />
         </template>
       </div>
       <div v-else class="pv pv-carousel" :style="aspect ? { aspectRatio: aspect } : undefined">
         <div class="track" :style="{ transform: `translateX(-${i * 100}%)` }">
-          <PostSlide v-for="(s, k) in v.slides" :key="k" :s="s" :bg="bg" :name="name" />
+          <PostSlide v-for="(s, k) in v.slides" :key="k" :s="s" :bg="bg" :name="name" :paper="v.look === 'paper'" :logo="brand.logo" />
         </div>
         <template v-if="mode !== 'still'">
           <button v-if="i > 0" class="absolute top-1/2 left-2.5 grid size-[34px] -translate-y-1/2 place-items-center rounded-full bg-white/95 text-[#111] shadow-[0_2px_8px_rgba(0,0,0,.3)]" aria-label="Previous slide" @click="emit('slide', i - 1)"><Icon name="prev" /></button>
@@ -62,10 +64,39 @@ useHead(() => ({ link: props.brand.fontUrl ? [{ rel: 'stylesheet', href: props.b
       <slot name="clip-ui" />
     </div>
 
-    <!-- Close-up image -->
+    <!-- Image, laid out per idea: type, graphic, moment -->
+    <div v-else-if="v.format === 'image' && v.layout" class="pv pv-image pv-new" :class="[{ tall }, `pv-${v.layout}`]" :style="aspect ? { aspectRatio: aspect } : undefined">
+      <template v-if="v.layout === 'type'">
+        <div class="stack"><p v-for="(l, k) in v.lines ?? []" :key="k" class="disp" :style="{ opacity: fade(k, (v.lines ?? []).length) }">{{ l }}</p></div>
+        <div class="rule"><p class="disp" v-html="accent(v.answer || v.hl)" /><p v-if="v.sub" class="small">{{ v.sub }}</p></div>
+      </template>
+      <template v-else-if="v.layout === 'graphic'">
+        <div class="art">
+          <template v-if="v.motif === 'crossed'">
+            <div class="crossed"><s v-for="(it, k) in v.items ?? []" :key="k">{{ it }}</s><b>{{ v.key }}</b></div>
+          </template>
+          <template v-else-if="v.motif === 'number'">
+            <div class="number"><b>{{ v.key }}</b><span v-if="v.items?.length">{{ v.items.join(' · ') }}</span></div>
+          </template>
+          <template v-else>
+            <div class="pills"><span v-for="(it, k) in v.items ?? []" :key="k">{{ it }}</span></div>
+            <div class="one"><i />{{ v.key }}</div>
+          </template>
+        </div>
+        <p class="disp" v-html="accent(v.hl)" />
+      </template>
+      <template v-else>
+        <div class="tilt"><PostCrop :url="shotUrl(productId, v.shot)" :crop="v.crop" :ring="v.ring" :aspect="v.aspect" /></div>
+        <p class="disp" v-html="accent(v.hl)" />
+        <p v-if="v.sub" class="small" style="margin-top: 2cqw">{{ v.sub }}</p>
+      </template>
+      <div class="foot"><PostMark :name="name" :logo="brand.logo" /></div>
+    </div>
+
+    <!-- Close-up image (posts written before layouts existed) -->
     <div v-else class="pv pv-image" :class="{ tall }" :style="aspect ? { aspectRatio: aspect } : undefined">
       <p class="hl" v-html="accent(v.hl)" />
-      <span class="logo"><b>{{ name.charAt(0).toUpperCase() }}</b>{{ name }}</span>
+      <PostMark :name="name" :logo="brand.logo" />
       <div class="shot" :style="bg(v.shot)" />
     </div>
   </div>

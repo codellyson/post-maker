@@ -65,3 +65,63 @@
 .pv-rec.tall video { inset: 0 0 auto 0; height: auto; aspect-ratio: 16 / 10; }
 .pv-rec.tall .cap-bar { top: 57%; bottom: auto; left: 7%; right: 7%; }
 .pv-rec.tall .cap { background: none; padding: 0; font-size: 6.6cqw; }
+
+/* Layouts picked per idea (2026-12): type, graphic, moment. Light paper in the product's own colours and display face.
+   A screen appears only in "moment", when the post is about one. */
+.pv-new { --paper: var(--pv-ink); --text: var(--pv-ground); --soft: color-mix(in oklab, var(--pv-accent) 12%, var(--paper));
+  background: var(--paper); color: var(--text); padding: 7.5%; display: flex; flex-direction: column; }
+.pv-new .disp { font-family: var(--pv-display), Georgia, serif; font-weight: 400; letter-spacing: -.03em; line-height: 1; margin: 0; text-wrap: balance; }
+.pv-new .disp em { font-style: italic; color: var(--pv-mark); }
+.pv-new .small { font-size: 2.3cqw; line-height: 1.4; opacity: .7; margin: 0; }
+.pv-new .foot { margin-top: auto; display: flex; align-items: center; justify-content: space-between; padding-top: 3cqw; }
+.pv-new .foot .logo { position: static; font-size: 2.5cqw; font-weight: 500; }
+.pv-new .foot .logo b { width: 3.2cqw; height: 3.2cqw; font-size: 1.9cqw; border-radius: .85cqw; }
+
+/* type: the line repeated until it turns, then the answer */
+.pv-type .stack .disp { font-size: 10.6cqw; line-height: 1.06; }
+.pv-type .rule { border-top: .2cqw solid currentColor; margin-top: auto; padding-top: 2.6cqw; display: flex; justify-content: space-between; gap: 3cqw; align-items: baseline; }
+.pv-type .rule .disp { font-size: 5.2cqw; }
+.pv-type .rule .disp em { color: var(--pv-mark); }
+.pv-type .rule .small { max-width: 32cqw; }
+.pv-type .foot { margin-top: 0; }
+
+/* graphic: a drawn idea on the brand colour */
+.pv-graphic { background: var(--pv-accent); color: var(--pv-on); }
+.pv-graphic .disp { font-size: 9.6cqw; color: var(--pv-on); }
+.pv-graphic .disp em, .pv-new.pv-cta2 .disp em { color: color-mix(in oklab, var(--pv-on) 72%, var(--pv-accent)); }
+.pv-graphic .art { flex: 1; position: relative; }
+.pv-graphic .pills { position: absolute; inset: 0 0 26% 0; display: flex; flex-wrap: wrap; align-content: center; justify-content: center; gap: 3.4cqw 3cqw; }
+.pv-graphic .pills span { border: .35cqw solid color-mix(in oklab, var(--pv-on) 55%, transparent); border-radius: 99px; padding: 3.2cqw 10cqw; font-family: var(--pv-display), Georgia, serif; font-size: 6.6cqw; line-height: 1; color: var(--pv-on); }
+.pv-graphic .pills span:nth-child(3n+2) { margin-left: 4cqw; }
+.pv-graphic .one { position: absolute; left: 50%; bottom: 8%; transform: translateX(-50%); background: var(--pv-on); color: var(--pv-accent); border-radius: 99px; padding: 3.4cqw 8cqw 3.4cqw 4cqw; display: flex; align-items: center; gap: 3cqw; font-size: 5.4cqw; font-weight: 500; white-space: nowrap; }
+.pv-graphic .one i { width: 6cqw; height: 6cqw; border-radius: 50%; background: var(--pv-accent); }
+.pv-graphic .crossed { display: grid; gap: 2.4cqw; align-content: center; height: 100%; }
+.pv-graphic .crossed s { font-family: var(--pv-display), Georgia, serif; font-size: 8cqw; line-height: 1.05; opacity: .6; text-decoration-thickness: .3cqw; }
+.pv-graphic .crossed b { font-family: var(--pv-display), Georgia, serif; font-weight: 400; font-style: italic; font-size: 9cqw; line-height: 1.1; background: var(--pv-on); color: var(--pv-accent); justify-self: start; padding: .8cqw 3cqw 1.4cqw; border-radius: 1.4cqw; margin-top: 1cqw; }
+.pv-graphic .number { display: grid; align-content: center; height: 100%; }
+.pv-graphic .number b { font-family: var(--pv-display), Georgia, serif; font-weight: 400; font-size: 30cqw; line-height: .9; letter-spacing: -.05em; }
+.pv-graphic .number span { font-size: 3.6cqw; opacity: .85; margin-top: 2cqw; }
+.pv-graphic .foot .logo b { background: var(--pv-on); color: var(--pv-accent); }
+
+/* moment: one real piece of the screen, tilted, when the post is about it */
+.pv-moment { background: var(--soft); }
+.pv-moment .tilt { flex: 1; position: relative; }
+.pv-moment .tilt .pv-crop { position: absolute; left: 4%; width: 108%; top: 4%; transform: rotate(-4deg); transform-origin: left top; border-radius: 2.6cqw; box-shadow: 0 .4cqw .8cqw rgba(0, 0, 0, .05), 0 5cqw 9cqw -3cqw color-mix(in oklab, var(--pv-accent) 45%, transparent); }
+.pv-moment .disp { font-size: 8.8cqw; }
+.pv-crop { position: relative; width: 100%; border-radius: 2cqw; background-repeat: no-repeat; background-color: #fff; }
+.pv-ring { position: absolute; margin: -1.2cqw; padding: 1.2cqw; box-sizing: content-box; border: .5cqw solid var(--pv-mark); border-radius: 2cqw; }
+
+/* carousel slides in the same style */
+.pv-new.pv-slide { padding: 7.5%; gap: 0; }
+.pv-new.pv-slide .num { font-size: 2.4cqw; color: var(--pv-mark); font-weight: 600; }
+.pv-new .slidecap { font-size: 10cqw; line-height: 1.02; margin-top: 3cqw; }
+.pv-new .slidecap.long { font-size: 7.6cqw; }
+.pv-new.pv-slide:not(:has(.pv-crop)) .slidecap { margin-top: auto; }
+.pv-new.pv-slide .pv-crop { margin-top: auto; box-shadow: 0 4cqw 8cqw -3cqw rgba(0, 0, 0, .22); }
+.pv-new.pv-cta2 { background: var(--pv-accent); color: var(--pv-on); justify-content: center; }
+.pv-new.pv-cta2 .disp { color: var(--pv-on); font-size: 14cqw; line-height: .98; }
+.pv-new.pv-cta2 .url { margin-top: 4cqw; font-size: 3.4cqw; opacity: .9; }
+
+/* The product's own mark, sized like the initial badge it replaces. */
+.pv .logo img { width: 4.6cqw; height: 4.6cqw; border-radius: 1.2cqw; object-fit: contain; }
+.pv-new .foot .logo img { width: 3.6cqw; height: 3.6cqw; border-radius: .9cqw; }

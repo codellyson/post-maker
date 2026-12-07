@@ -70,12 +70,16 @@ export async function stopJob(db: D1Database, jobId: string, workspaceId: string
 export async function runJob(env: Env, jobId: string) {
   const job = await env.DB.prepare('SELECT id, kind, product_id FROM jobs WHERE id = ?').bind(jobId).first<{ id: string; kind: Kind; product_id: string }>()
   if (!job) return
+  // Claim it: a redelivered queue message for a job already running or finished does nothing, so nothing is paid for twice.
+  const claimed = await env.DB.prepare("UPDATE jobs SET status = 'running', updated_at = ? WHERE id = ? AND status = 'queued'").bind(Date.now(), jobId).run()
+  if (!claimed.meta.changes) return
   const lines: string[] = []
   // Watch for a stop every few seconds and cancel the AI call in flight, not just the steps after it.
   const abort = new AbortController()
   const watch = setInterval(async () => {
-    const row = await env.DB.prepare('SELECT status FROM jobs WHERE id = ?').bind(jobId).first<{ status: string }>().catch(() => null)
-    if (row && row.status !== 'queued' && row.status !== 'running') abort.abort()
+    // Also the heartbeat: a slow AI call keeps updated_at fresh, so only a dead worker looks stale.
+    const r = await env.DB.prepare("UPDATE jobs SET updated_at = ? WHERE id = ? AND status IN ('queued', 'running')").bind(Date.now(), jobId).run().catch(() => null)
+    if (r && !r.meta.changes) abort.abort()
   }, 3000)
   const progress: Progress = async (line) => {
     lines.push(line)
@@ -93,7 +97,8 @@ export async function runJob(env: Env, jobId: string) {
     const message = e instanceof Error ? e.message : String(e)
     console.error('job failed', job.kind, jobId, message)
     await env.DB.prepare("UPDATE jobs SET status = 'failed', error = ?, updated_at = ? WHERE id = ?").bind(message.slice(0, 500), Date.now(), jobId).run()
-    if (job.kind === 'read') await env.DB.prepare("UPDATE products SET status = 'failed', updated_at = ? WHERE id = ?").bind(Date.now(), job.product_id).run()
+    // A failed re-read leaves a product that was already read in working order; only a first read marks it failed.
+    if (job.kind === 'read') await env.DB.prepare("UPDATE products SET status = CASE WHEN read_at IS NOT NULL THEN 'ready' ELSE 'failed' END, updated_at = ? WHERE id = ?").bind(Date.now(), job.product_id).run()
   } finally {
     clearInterval(watch)
   }

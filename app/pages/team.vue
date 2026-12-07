@@ -16,12 +16,28 @@ async function invite() {
     busy.value = false
   }
 }
+type MetaPage = { page_id: string; name: string; ig_id: string | null; ig_username: string | null; connected_at: number }
+const meta = ref<{ configured: boolean; pages: MetaPage[] } | null>(null)
+const route = useRoute()
+onMounted(async () => {
+  if (route.query.meta) { toast(String(route.query.meta)); navigateTo('/team', { replace: true }) }
+  meta.value = await $fetch<{ configured: boolean; pages: MetaPage[] }>('/api/meta/pages').catch(() => null)
+})
 </script>
 
 <template>
   <Pivot :items="[{ id: 't', label: 'team' }]" current="t" />
   <p class="mt-3.5 mb-[26px] text-[19px] text-ink-2">{{ me?.workspace?.name }}. Everyone here sees the same products, posts and posting log.</p>
   <div class="grid items-start gap-10 lg:grid-cols-2">
+    <section class="grid content-start gap-4 lg:col-span-2">
+      <h2 class="m-0 border-b-[1.5px] border-cyan pb-3 text-[30px] leading-none font-light text-cyan">facebook and instagram</h2>
+      <p class="m-0 max-w-[62ch] text-ink-2">Connect the Facebook Pages you post to. Post maker then schedules approved posts on them, and on the Instagram accounts linked to them. Each product picks its Page on its own page.</p>
+      <p v-if="meta && !meta.configured" class="m-0 bg-orange px-3.5 py-2.5 font-normal text-black">Publishing is not set up yet: the Meta app ID and secret are missing on the server.</p>
+      <ul v-if="meta?.pages.length" class="m-0 grid list-none gap-2.5 p-0 text-[19px]">
+        <li v-for="p in meta.pages" :key="p.page_id" class="flex flex-wrap items-baseline gap-x-3">{{ p.name }}<span class="text-[15px] text-ink-3">{{ p.ig_username ? `instagram @${p.ig_username}` : 'no instagram linked' }}</span></li>
+      </ul>
+      <a v-if="meta?.configured" href="/api/meta/connect" class="btn justify-self-start no-underline">{{ meta.pages.length ? 'connect again or add pages' : 'connect facebook' }} <Icon name="play" /></a>
+    </section>
     <section class="grid content-start gap-4">
       <h2 class="m-0 border-b-[1.5px] border-cyan pb-3 text-[30px] leading-none font-light text-cyan">people</h2>
       <ul class="m-0 grid list-none gap-2.5 p-0 text-[19px]">

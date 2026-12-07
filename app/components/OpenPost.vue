@@ -8,7 +8,7 @@ const platforms = computed(() => PLATFORMS.filter(p => props.post.copy[p]))
 const platform = ref<Platform>('Facebook')
 const saved = ref<'' | 'saving' | 'saved'>('')
 watch(() => props.post.id, () => { platform.value = platforms.value[0]!; saved.value = '' }, { immediate: true })
-const brand = computed(() => brandOf(props.product.memory))
+const brand = computed(() => brandOf(props.product.memory, props.product.id))
 const text = computed(() => props.post.copy[platform.value] ?? '')
 const fold = computed(() => FOLD[platform.value])
 const asking = ref(false)
@@ -48,6 +48,37 @@ const composer = computed(() => ({
 })[platform.value])
 function openPlatform() {
   if (platform.value !== 'X') copy(text.value)
+  // Ask straight away whether it went out, so the status can't drift from what's live.
+  asking.value = true
+}
+
+// Publishing through Meta: Facebook is scheduled by Meta; Instagram is published by Post maker at the time.
+const dl = ref<{ jpegs: () => Promise<Blob[]> }>()
+const canPublish = computed(() => !!props.product.fbPageId)
+const nextSix = () => { const d = new Date(); d.setHours(18, 0, 0, 0); if (d.getTime() < Date.now() + 15 * 60_000) d.setDate(d.getDate() + 1); return d }
+const toLocal = (d: Date) => new Date(d.getTime() - d.getTimezoneOffset() * 60_000).toISOString().slice(0, 16)
+const when = ref(toLocal(nextSix()))
+const toFacebook = ref(true)
+const toInstagram = ref(!!props.product.igId)
+watch(() => props.post.id, () => { when.value = toLocal(nextSix()); toInstagram.value = !!props.product.igId })
+const at = (d: Date) => d.toLocaleString(undefined, { weekday: 'short', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })
+async function publish(now: boolean) {
+  const platforms = [toFacebook.value && 'facebook', toInstagram.value && 'instagram'].filter(Boolean)
+  if (!platforms.length) return toast('Pick Facebook, Instagram or both.')
+  busy.value = now ? 'publish-now' : 'schedule'
+  try {
+    const form = new FormData()
+    for (const b of await dl.value!.jpegs()) form.append('file', b, 'image.jpg')
+    const { urls } = await $fetch<{ urls: string[] }>(`/api/posts/${props.post.id}/media`, { method: 'POST', body: form })
+    await $fetch(`/api/posts/${props.post.id}/schedule`, { method: 'POST', body: { at: now ? null : new Date(when.value).getTime(), platforms, media: urls } })
+    toast(now ? 'Published.' : `Scheduled for ${at(new Date(when.value))}.`)
+    emit('changed')
+  } catch (e) {
+    toast(errorText(e))
+    emit('changed')
+  } finally {
+    busy.value = null
+  }
 }
 </script>
 
@@ -64,7 +95,30 @@ function openPlatform() {
       <a class="btn btn-ghost no-underline" :href="composer" target="_blank" rel="noopener" @click="openPlatform">open {{ platform.toLowerCase() }} <Icon name="play" /></a>
     </div>
     <p class="-mt-2.5 text-[13px] text-ink-3">{{ platform === 'X' ? 'Opens X with the text filled in. Add the image, then post.' : `Copies the text and opens ${platform}. Paste it, add the image, then post.` }}</p>
-    <Downloads :post="post" :product="product" :platform="platform" :brand="brand" />
+    <Downloads ref="dl" :post="post" :product="product" :platform="platform" :brand="brand" />
+    <section v-if="canPublish" class="grid gap-3 border-t-[1.5px] border-rule pt-4" aria-label="Publish">
+      <div v-if="post.scheduledAt && post.publish" class="grid gap-1.5 text-[15px]">
+        <span class="flex flex-wrap items-center gap-2.5"><span class="pill bg-cyan">Scheduled</span>{{ at(new Date(post.scheduledAt)) }}</span>
+        <span v-for="(t, k) in { facebook: post.publish.facebook, instagram: post.publish.instagram }" v-show="t" :key="k" class="text-ink-2">
+          {{ k }}: <b class="font-normal" :class="t?.state === 'failed' ? 'text-magenta' : t?.state === 'posted' ? 'text-lime' : 'text-ink'">{{ t?.state === 'posted' ? 'live' : t?.state }}</b>
+          <a v-if="t?.url" :href="t.url" target="_blank" rel="noopener" class="ml-1.5 text-ink-3">open</a>
+          <span v-if="t?.error" class="block text-[13px] text-magenta">{{ t.error }}</span>
+        </span>
+        <button class="btn btn-ghost btn-sm mt-1 justify-self-start" :disabled="!!busy" :aria-busy="busy === 'DELETE schedule'" @click="act('schedule', 'DELETE', undefined, 'Taken off the schedule.')">unschedule</button>
+      </div>
+      <template v-else-if="post.format !== 'clip'">
+        <div class="flex flex-wrap items-end gap-2.5">
+          <label class="field" for="when">publish at<input id="when" v-model="when" class="input !w-auto !text-[17px]" type="datetime-local"></label>
+          <label class="flex items-center gap-2 pb-3 text-[16px]"><input v-model="toFacebook" type="checkbox" class="size-[18px] accent-cyan"> facebook</label>
+          <label v-if="product.igId" class="flex items-center gap-2 pb-3 text-[16px]"><input v-model="toInstagram" type="checkbox" class="size-[18px] accent-cyan"> instagram</label>
+        </div>
+        <div class="flex flex-wrap gap-2.5">
+          <button class="btn" :disabled="!!busy" :aria-busy="busy === 'schedule'" @click="publish(false)">schedule <Icon name="play" /></button>
+          <button class="btn btn-ghost btn-sm" :disabled="!!busy" :aria-busy="busy === 'publish-now'" @click="publish(true)">publish now</button>
+        </div>
+      </template>
+      <p v-else class="m-0 text-[14px] text-ink-3">Clips can’t be scheduled yet. Download the video and post it by hand.</p>
+    </section>
     <div class="flex flex-wrap items-center gap-3.5 text-[15px] text-ink-2">
       <template v-if="post.postings.length">
         <span class="pill bg-lime">Posted</span><span>by <b class="font-normal text-ink">{{ post.postings.at(-1)!.by === me?.email ? 'you' : post.postings.at(-1)!.by }}</b> on <b class="font-normal text-ink">{{ post.postings.map(p => p.platform).join(', ') }}</b></span>

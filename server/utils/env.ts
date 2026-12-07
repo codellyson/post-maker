@@ -15,6 +15,8 @@ export type Env = {
   AI_MODEL?: string
   ANTHROPIC_API_KEY?: string
   CRED_KEY?: string
+  META_APP_ID?: string
+  META_APP_SECRET?: string
   DEV_SHOW_CODE?: string
 }
 

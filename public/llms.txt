@@ -1,0 +1,22 @@
+# Post maker
+
+> Post maker turns a product's live app link into a week of its best social posts. The team approves them, and Post maker schedules the approved ones on the product's Facebook Page and linked Instagram account. Nothing is published without approval.
+
+## What it does
+
+- You paste your app's live link (optionally with a demo login). Post maker opens the app like a new user, cuts out the screens worth showing, and learns what the app does, who it is for, how it talks and its brand colours.
+- Every Monday at 06:00 UTC it writes the week's post ideas, as many as the team wants per week: carousels, short clips and close-up images made from the app's real screens, with copy for Facebook, X and LinkedIn (Reddit when the idea suits a community, Instagram if switched on).
+- A strict editor scores each draft. It checks that the post stops the scroll, makes one idea, shows something specific to the app, speaks to the reader, uses a visual that earns its place, and gives a reason to click. Only three to five pass, best first. Dropped ideas are listed with their reasons, and posts that use example details are flagged.
+- The team approves posts and schedules them on Facebook and Instagram through Meta's API, or copies and posts by hand. Status follows what is live on the Page, so nothing is posted twice. New ideas are checked against 90 days of past posts so topics do not repeat.
+- A macOS app can read a local repo, record real flows as clips, and pick up what shipped recently.
+
+## What it does not do
+
+- It does not publish anything nobody approved.
+- It does not invent customers, numbers or quotes.
+
+## Links
+
+- Site: https://postmaker.kreativekorna.com/
+- Mac app: https://github.com/codellyson/post-maker/releases/latest
+- Source: https://github.com/codellyson/post-maker

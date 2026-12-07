@@ -3,7 +3,11 @@ import { FILLS } from '#shared/types'
 const fill = fillVar
 const go = navigateTo
 const me = useMe()
+// Set on the server only: true when the request carried a session cookie.
+const maybeSignedIn = useState('maybe-signed-in', () => false)
+const onServer = import.meta.server
 const products = useProducts()
+const loaded = useProductsLoaded()
 const current = useCurrent()
 const product = computed(() => products.value.find(p => p.id === current.value))
 const data = ref<TodayData | null>(null)
@@ -14,7 +18,10 @@ const working = ref(false)
 async function load() {
   if (!current.value) return
   data.value = await $fetch<TodayData>(`/api/products/${current.value}/today`)
-  if (!data.value.posts.some(p => p.id === selected.value)) selected.value = data.value.posts[0]?.id ?? null
+  // A link to one post (?post=id) opens that post.
+  const linked = String(useRoute().query.post ?? '')
+  if (data.value.posts.some(p => p.id === linked)) selected.value = linked
+  else if (!data.value.posts.some(p => p.id === selected.value)) selected.value = data.value.posts[0]?.id ?? null
   // A write started elsewhere (or the morning cron) is still running: follow it.
   if (data.value.job && (data.value.job.status === 'queued' || data.value.job.status === 'running') && !working.value) follow(data.value.job.id)
 }
@@ -62,6 +69,7 @@ const post = computed(() => data.value?.posts.find(p => p.id === selected.value)
 const panel = ref<HTMLElement>()
 function pick(id: string) {
   selected.value = id
+  navigateTo({ query: { post: id } }, { replace: true })
   if (!matchMedia('(min-width: 64rem)').matches) nextTick(() => panel.value?.scrollIntoView({ behavior: 'smooth' }))
 }
 const ready = computed(() => data.value?.posts.filter(p => !p.postings.length).length ?? 0)
@@ -69,7 +77,9 @@ const dateLabel = computed(() => data.value ? new Date(`${data.value.day}T12:00:
 </script>
 
 <template>
-  <Landing v-if="!me" />
+  <template v-if="!me && !(onServer && maybeSignedIn)"><Landing /></template>
+  <div v-else-if="!me" />
+  <p v-else-if="!loaded" class="waiting pt-6 text-[19px]">loading…</p>
   <div v-else-if="!products.length" class="grid gap-6 pt-6">
     <Pivot :items="[{ id: 'hi', label: 'post maker' }]" current="hi" />
     <p class="max-w-[48ch] text-[21px] text-ink-2">Add your first product by pasting its link. Post maker reads it and writes today’s best posts for it.</p>
@@ -98,7 +108,7 @@ const dateLabel = computed(() => data.value ? new Date(`${data.value.day}T12:00:
         <button v-if="jobId" class="btn btn-ghost btn-sm justify-self-start" :disabled="stopping" :aria-busy="stopping" @click="stop">{{ stopping ? 'stopping after this step…' : 'stop' }}</button>
       </div>
       <div v-else-if="!data.posts.length" class="grid max-w-[720px] gap-5">
-        <p class="text-[21px] text-ink-2">Nothing written for today yet. It writes every morning at 06:00 UTC, or now if you ask.</p>
+        <p class="text-[21px] text-ink-2">Nothing written for today. The weekly batch runs Monday mornings, or write now.</p>
         <button class="btn justify-self-start" @click="write">write today’s posts <Icon name="play" /></button>
       </div>
       <div v-else class="grid grid-cols-1 items-start gap-9 lg:grid-cols-[minmax(0,400px)_minmax(0,1fr)] xl:grid-cols-[minmax(0,600px)_minmax(0,1fr)]">

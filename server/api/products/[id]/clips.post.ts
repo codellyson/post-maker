@@ -36,6 +36,6 @@ export default defineEventHandler(async (event) => {
     stmts.push(db.prepare('INSERT INTO clips (id, product_id, r2_key, title, why, captions, duration, w, h, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)')
       .bind(id, productId, key, String(m.title).slice(0, 80), String(m.why).slice(0, 300), JSON.stringify(captions), Number(m.duration) || 0, Math.round(m.w) || 0, Math.round(m.h) || 0, now))
   }
-  await db.batch(stmts)
+  if (stmts.length) await db.batch(stmts)
   return { clips: clips.length }
 })

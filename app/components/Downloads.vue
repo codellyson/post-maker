@@ -47,6 +47,21 @@ const slides = (size: Size, as: 'pdf' | 'zip') => run(as, async () => {
   else save(await zip(await Promise.all(canvases.map(async (c, i) => ({ name: `${slug.value}-${String(i + 1).padStart(2, '0')}.png`, blob: await canvasBlob(c) })))), `${slug.value}-slides.zip`)
 })
 
+// The post's images as JPEGs (Instagram takes only JPEG), one per carousel slide, for scheduling.
+async function jpegs(): Promise<Blob[]> {
+  busy.value = 'render'
+  try {
+    const n = v.value.format === 'carousel' ? v.value.slides.length : 1
+    const out: Blob[] = []
+    for (let i = 0; i < Math.min(n, 10); i++) out.push(await canvasBlob(await shoot(SIZES.portrait, i), 'image/jpeg', 0.92))
+    return out
+  } finally {
+    busy.value = null
+    staged.value = null
+  }
+}
+defineExpose({ jpegs })
+
 const progress = ref(0)
 const clip = (size: Size) => run(`mp4-${size.label}`, async () => {
   if (v.value.format !== 'clip') return

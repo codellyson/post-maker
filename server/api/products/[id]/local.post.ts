@@ -56,6 +56,6 @@ export default defineEventHandler(async (event) => {
     memory.repo = { readme: meta.readme.slice(0, 8000), at: now }
     stmts.push(db.prepare('UPDATE products SET memory = ?, updated_at = ? WHERE id = ?').bind(JSON.stringify(memory), now, productId))
   }
-  await db.batch(stmts)
+  if (stmts.length) await db.batch(stmts)
   return { shots: files.length, commits: meta.commits?.length ?? 0 }
 })

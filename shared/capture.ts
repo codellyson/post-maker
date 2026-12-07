@@ -65,13 +65,25 @@ export function readBrand() {
     if (el instanceof SVGElement) add(s.fill)
   }
   add(getComputedStyle(document.body).backgroundColor, 50)
-  const fonts = [...new Set([document.body, document.querySelector('h1'), document.querySelector('h2')].filter(Boolean)
-    .map(el => getComputedStyle(el as Element).fontFamily.split(',')[0]!.replace(/["']/g, '').trim()))]
+  const family = (el: Element) => getComputedStyle(el).fontFamily.split(',')[0]!.replace(/["']/g, '').trim()
+  // The display face is whatever the biggest visible text is set in (often a serif the body never uses).
+  let big: Element | null = null
+  let bigSize = 0
+  for (const el of Array.from(document.querySelectorAll('h1, h2, h3, p, span, div, a')).slice(0, 3000)) {
+    if (!el.childNodes.length || !Array.from(el.childNodes).some(n => n.nodeType === 3 && n.textContent!.trim().length > 3)) continue
+    const size = parseFloat(getComputedStyle(el).fontSize)
+    const st = getComputedStyle(el)
+    if (size > bigSize && st.visibility !== 'hidden' && Number(st.opacity) > 0.5 && el.getBoundingClientRect().width > 40) { bigSize = size; big = el }
+  }
+  const display = big ? family(big) : undefined
+  const fonts = [...new Set([document.body, document.querySelector('h1'), document.querySelector('h2'), big].filter(Boolean).map(el => family(el as Element)))]
   const top = (m: Map<string, number>, n: number) => [...m.entries()].sort((a, b) => b[1] - a[1]).slice(0, n).map(([c]) => c)
   // The brand accent is usually rare but saturated, so it is picked separately from the most common colours.
   const colours = [...new Set([...top(vivid, 2), ...top(count, 5)])]
-  const logo = (document.querySelector('link[rel="icon"][type="image/svg+xml"], link[rel="apple-touch-icon"], link[rel="icon"]') as HTMLLinkElement | null)?.href
-  return { colours, fonts, logo }
+  // The product's mark, best first: a vector icon, then the large touch icon, then any icon.
+  const logo = (['link[rel="icon"][type="image/svg+xml"]', 'link[rel="apple-touch-icon"]', 'link[rel~="icon"]']
+    .map(q => document.querySelector(q) as HTMLLinkElement | null).find(l => l?.href)?.href)
+  return { colours, fonts, logo, display }
 }
 
 export function readText(): { title: string; text: string; links: string[] } {

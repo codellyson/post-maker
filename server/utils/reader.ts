@@ -31,6 +31,8 @@ async function tryLogin(page: Page, origin: string, creds: { user: string; pass:
   const el = signin.asElement()
   if (el) await Promise.all([page.waitForNavigation({ timeout: 15000 }).catch(() => {}), (el as unknown as { click(): Promise<void> }).click()])
   else await open(page, new URL('/login', origin).href).catch(() => {})
+  // The demo login is only ever typed into the product's own site, never a third-party sign-in page it redirects to.
+  if (new URL(page.url()).origin !== origin) { await progress('sign-in goes to another site; stayed on public pages'); return false }
   const user = await page.$('input[type="email"], input[name*="email" i], input[name*="user" i], input[autocomplete="username"]')
   const pass = await page.$('input[type="password"]')
   if (!user || !pass) { await progress('could not find a sign-in form; stayed on public pages'); return false }
@@ -128,9 +130,15 @@ export async function readProduct(env: Env, productId: string, progress: Progres
   const now = Date.now()
   const ids: string[] = []
   // Only replace what the last read cut out; screens the team added stay.
-  const stale = (await db.prepare("SELECT r2_key FROM shots WHERE product_id = ? AND source = 'read'").bind(productId).all<{ r2_key: string }>()).results.map(r => r.r2_key)
-  if (stale.length) await env.MEDIA.delete(stale)
-  await db.prepare("DELETE FROM shots WHERE product_id = ? AND source = 'read'").bind(productId).run()
+  // Screens a written post still shows are kept (switched off for new posts) so its visuals don't break.
+  const prior = (await db.prepare("SELECT s.id, s.r2_key, EXISTS (SELECT 1 FROM posts p WHERE p.product_id = s.product_id AND p.visual LIKE '%\"' || s.id || '\"%') AS used FROM shots s WHERE s.product_id = ? AND s.source = 'read'").bind(productId).all<{ id: string; r2_key: string; used: number }>()).results
+  const stale = prior.filter(o => !o.used)
+  if (stale.length) await env.MEDIA.delete(stale.map(o => o.r2_key))
+  const clear = [
+    ...stale.map(o => db.prepare('DELETE FROM shots WHERE id = ?').bind(o.id)),
+    ...prior.filter(o => o.used).map(o => db.prepare('UPDATE shots SET use = 0 WHERE id = ?').bind(o.id)),
+  ]
+  if (clear.length) await db.batch(clear)
   for (const s of shots) {
     const id = newId()
     ids.push(id)
@@ -140,6 +148,19 @@ export async function readProduct(env: Env, productId: string, progress: Progres
       .bind(id, productId, key, s.label, s.page, s.w, s.h, now).run()
   }
   const old = JSON.parse(product.memory) as Memory
+  // Keep the product's own mark for post visuals. A logo the team uploaded is never replaced by a re-read.
+  if (brand) {
+    if (old.brand?.logoByTeam) Object.assign(brand, { logoKey: old.brand.logoKey, logoAt: old.brand.logoAt, logoByTeam: true })
+    else if (brand.logo && /^https?:/.test(brand.logo)) {
+      const res = await fetch(brand.logo).catch(() => null)
+      const type = res?.headers.get('content-type')?.split(';')[0] ?? ''
+      if (res?.ok && /^image\/(png|svg\+xml|jpeg|webp|x-icon|vnd\.microsoft\.icon)$/.test(type)) {
+        const key = `logos/${productId}`
+        await env.MEDIA.put(key, await res.arrayBuffer(), { httpMetadata: { contentType: type } })
+        Object.assign(brand, { logoKey: key, logoAt: now })
+      }
+    }
+  }
   await db.prepare('UPDATE products SET memory = ?, updated_at = ? WHERE id = ?').bind(JSON.stringify({ ...old, brand, pages: pages.length }), now, productId).run()
   await progress(`cut out ${shots.length} screens from ${pages.length} pages`)
 

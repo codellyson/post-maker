@@ -20,7 +20,9 @@ export default defineEventHandler(async (event) => {
   const user = (await env.DB.prepare('SELECT id FROM users WHERE email = ?').bind(email).first<{ id: string }>())!
 
   // An invite for this address joins its workspace before any personal one is made.
-  if (b.invite) await acceptInvite(event, String(b.invite), user.id, email)
+  if (b.invite && !(await acceptInvite(event, String(b.invite), user.id, email))) {
+    throw createError({ statusCode: 400, statusMessage: 'That invite has expired or was sent to a different address. Ask for a new one, or sign in without it.' })
+  }
   await ensureWorkspace(event, user.id, email)
   await startSession(event, user.id)
   return { ok: true }

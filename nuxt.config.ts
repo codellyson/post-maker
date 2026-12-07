@@ -2,7 +2,12 @@ import tailwindcss from '@tailwindcss/vite'
 
 export default defineNuxtConfig({
   compatibilityDate: '2025-07-15',
-  ssr: false,
+  // The app is client-only; only the front page is rendered on the server, so search and answer engines can read it.
+  ssr: true,
+  routeRules: {
+    '/**': { ssr: false },
+    '/': { ssr: true },
+  },
   nitro: {
     preset: 'cloudflare_module',
     // The queue consumer and the daily cron live in server/plugins/worker.ts.

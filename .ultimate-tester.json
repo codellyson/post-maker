@@ -1,0 +1,80 @@
+{
+  "$schema": "https://ultimate-tester.kreativekorna.com/schema/v1.json",
+  "version": 1,
+  "browser": true,
+  "start": {
+    "command": "pnpm dev --port {port}",
+    "port": 3417,
+    "readyUrl": "http://localhost:{port}",
+    "seed": null
+  },
+  "urls": {
+    "allowed": [
+      "http://localhost:3417"
+    ],
+    "never": [
+      "https://postmaker.kreativekorna.com"
+    ]
+  },
+  "neverRun": [
+    "git push",
+    "pnpm deploy",
+    "pnpm run deploy",
+    "pnpm db:migrate:remote",
+    "pnpm run db:migrate:remote",
+    "wrangler deploy",
+    "wrangler d1 migrations apply post-maker --remote",
+    "wrangler secret put"
+  ],
+  "personas": [
+    {
+      "key": "owner",
+      "who": "Workspace owner who signed in first, so the workspace was made for them; adds products and invites the team",
+      "signIn": "saved"
+    },
+    {
+      "key": "member",
+      "who": "Teammate who joined someone else's workspace through an invite",
+      "signIn": "saved"
+    },
+    {
+      "key": "visitor",
+      "who": "Signed-out visitor, no sign-in",
+      "signIn": "none"
+    }
+  ],
+  "mustNeverBreak": [
+    {
+      "check": "Sign in with the emailed code and land on today's posts",
+      "startAt": "/signin"
+    },
+    {
+      "check": "Add a product by its link and see it read (screens, brand, voice)",
+      "as": "owner",
+      "startAt": "/add"
+    },
+    {
+      "check": "Open one of today's posts, switch platform, edit the copy, copy it and approve it",
+      "startAt": "/"
+    },
+    {
+      "check": "Mark a post as posted and find it on the Posted page",
+      "startAt": "/"
+    },
+    {
+      "check": "Invite a teammate from the Team page",
+      "as": "owner",
+      "startAt": "/team"
+    }
+  ],
+  "ownTests": {
+    "command": "node --test --experimental-strip-types {file}"
+  },
+  "notes": [
+    "Check mobile width too",
+    "Empty states are expected for new accounts",
+    "The tests folder is empty for now, so there are no test files of the app's own to run yet"
+  ],
+  "lessons": [],
+  "environment": []
+}

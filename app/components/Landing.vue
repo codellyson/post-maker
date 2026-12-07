@@ -11,17 +11,48 @@ function start() {
   navigateTo({ path: '/signin', query: { next: `/add?url=${encodeURIComponent(link)}` } })
 }
 
+// Plain questions with direct answers, for people and for answer engines. Every answer is true of the app today.
+const faq = [
+  { q: 'what does post maker do?', a: 'You paste your app’s live link. Post maker reads the app, learns what it does and how it talks, and every week writes your best posts: carousels, short clips and close-up images made from your real screens, with copy for each platform. Your team approves the ones worth posting.' },
+  { q: 'does it post for me?', a: 'Only what your team approves. Connect your Facebook Page and Post maker schedules approved posts there and on the Instagram account linked to it. Nothing goes out that nobody approved, and you can still copy any post and publish it by hand.' },
+  { q: 'which platforms does it write for?', a: 'Facebook, X and LinkedIn for every post, Reddit when the idea suits a community, and Instagram if you switch it on for a product.' },
+  { q: 'where do the images come from?', a: 'From your real app. It opens your link like a new user and cuts out the screens worth showing; with a demo login it can show screens behind sign-in. The Mac app can also record real flows from your local repo.' },
+  { q: 'how does it keep the posts good?', a: 'It writes seven ideas, then a strict editor scores each one: does it stop the scroll, make one idea, show something specific to your app, speak to the reader, use a visual that earns its place, and give a reason to click. Only three to five pass. Anything that uses made-up details is flagged before you post.' },
+  { q: 'how often does it write?', a: 'Once a week, on Monday morning, sized to how many posts you want that week. You can ask for more ideas whenever you like.' },
+]
+const SITE = 'https://postmaker.kreativekorna.com/'
+
 useHead({
   title: 'Post maker · today’s best posts for your app, ready to copy',
-  meta: [{ name: 'description', content: 'Paste your app’s link. Post maker learns it, writes daily posts from your real screens, and a strict editor keeps only the best. You post by hand.' }],
+  meta: [{ name: 'description', content: 'Paste your app’s link. Post maker learns it, writes a week of posts from your real screens, keeps only the best, and schedules the ones you approve on Facebook and Instagram.' }],
+  link: [{ rel: 'canonical', href: SITE }],
+  script: [{
+    type: 'application/ld+json',
+    innerHTML: JSON.stringify([
+      {
+        '@context': 'https://schema.org',
+        '@type': 'SoftwareApplication',
+        name: 'Post maker',
+        url: SITE,
+        applicationCategory: 'BusinessApplication',
+        operatingSystem: 'Web, macOS',
+        description: 'Turns a product’s live app link into today’s best few social posts: carousels, clips and close-up images from the real screens, with copy for Facebook, X and LinkedIn. It schedules only the posts the team approves.',
+      },
+      {
+        '@context': 'https://schema.org',
+        '@type': 'FAQPage',
+        mainEntity: faq.map(f => ({ '@type': 'Question', name: f.q.charAt(0).toUpperCase() + f.q.slice(1), acceptedAnswer: { '@type': 'Answer', text: f.a } })),
+      },
+    ]),
+  }],
 })
 
 // How it works, end to end. Every line is something the app does today.
 const steps = [
   { fill: 'bg-cyan', title: 'it learns your app', text: 'Paste your link. It opens your app like a new user, cuts out the screens worth showing, and learns what it does, who it’s for and how it talks.' },
-  { fill: 'bg-magenta', title: 'it writes every morning', text: 'At 6am, seven ideas: carousels, clips and close-ups from your real screens, with copy for each feed. It never repeats a recent angle.' },
+  { fill: 'bg-magenta', title: 'it writes your week', text: 'Every Monday, as many posts as you want: carousels, clips and close-ups from your real screens, with copy for each feed. It never repeats an idea.' },
   { fill: 'bg-lime', title: 'an editor cuts most', text: 'Every draft is scored. Only three to five pass, best first. The rest show you why they were dropped.', tests: true },
-  { fill: 'bg-orange', title: 'you post it', text: 'Copy, press post yourself, mark it posted. Your team sees who posted what, where.' },
+  { fill: 'bg-orange', title: 'you approve, it schedules', text: 'Approve the ones you like and schedule them on your Facebook Page and Instagram, or copy and post by hand.' },
 ]
 const tests = ['stops the scroll', 'one idea', 'specific to your app', 'about the reader', 'the visual earns it', 'a reason to click', 'shows, not tells']
 
@@ -76,7 +107,7 @@ const visit = [
     </section>
 
     <section class="mt-16 md:mt-24" aria-labelledby="how">
-      <h2 id="how" class="mb-5 text-[34px] leading-none font-extralight tracking-[-.03em] text-balance md:text-[52px]">learns once. <span class="text-[#5e5e5e]">writes every morning.</span></h2>
+      <h2 id="how" class="mb-5 text-[34px] leading-none font-extralight tracking-[-.03em] text-balance md:text-[52px]">learns once. <span class="text-[#5e5e5e]">writes every week.</span></h2>
       <ol class="m-0 grid list-none gap-2.5 p-0 sm:grid-cols-2 lg:grid-cols-4">
         <li v-for="(s, i) in steps" :key="s.title" class="rise flex flex-col justify-between gap-6 p-[18px_20px] text-black lg:aspect-[4/5]" :class="s.fill" :style="{ '--i': i }">
           <span class="text-[64px] leading-[.8] font-extralight tracking-[-.04em] tabular-nums" aria-hidden="true">{{ i + 1 }}</span>
@@ -90,14 +121,26 @@ const visit = [
     </section>
 
     <section class="mt-16 md:mt-24" aria-label="The quality bar">
-      <p class="m-0 -mx-0.5 text-[64px] leading-[.95] font-extralight tracking-[-.045em] md:text-[clamp(84px,11.5vw,184px)] md:whitespace-nowrap">it writes. <span class="text-lime max-md:block">you post.</span></p>
-      <p class="mt-3 mb-8 text-[19px] text-ink-2">The bar: you post it with at most a small edit.</p>
+      <p class="m-0 -mx-0.5 text-[64px] leading-[.95] font-extralight tracking-[-.045em] md:text-[clamp(84px,11.5vw,184px)] md:whitespace-nowrap">it writes. <span class="text-lime max-md:block">you approve.</span></p>
+      <p class="mt-3 mb-8 text-[19px] text-ink-2">The bar: you approve it with at most a small edit.</p>
       <ul class="m-0 grid list-none gap-x-10 gap-y-5 p-0 text-[22px] leading-[1.25] md:grid-cols-2 md:text-[26px]">
-        <li>never posts for you. <span class="text-ink-3">No platform logins, no scheduling.</span></li>
+        <li>nothing goes out unapproved. <span class="text-ink-3">It publishes only what someone on your team approved and scheduled.</span></li>
         <li>nothing made up. <span class="text-ink-3">No invented customers or numbers; example details are flagged.</span></li>
         <li>real screens, not stock. <span class="text-ink-3">In your brand, in your voice, with your rules.</span></li>
         <li>you see the cuts. <span class="text-ink-3">Dropped ideas come with their reasons.</span></li>
       </ul>
+    </section>
+
+    <section class="mt-16 md:mt-24" aria-labelledby="faq">
+      <h2 id="faq" class="mb-5 text-[34px] leading-none font-extralight tracking-[-.03em] md:text-[52px]">questions. <span class="text-[#5e5e5e]">plain answers.</span></h2>
+      <div class="grid border-t-[1.5px] border-ink">
+        <details v-for="f in faq" :key="f.q" class="group border-b border-rule">
+          <summary class="flex cursor-pointer list-none items-baseline justify-between gap-6 py-5 text-[24px] leading-[1.15] font-light tracking-[-.02em] hover:text-cyan md:text-[30px] [&::-webkit-details-marker]:hidden">
+            {{ f.q }}<span class="text-[28px] font-extralight text-ink-3 transition-transform group-open:rotate-45" aria-hidden="true">+</span>
+          </summary>
+          <p class="m-0 max-w-[68ch] pb-6 text-[17px] leading-[1.5] text-ink-2">{{ f.a }}</p>
+        </details>
+      </div>
     </section>
 
     <footer class="mt-14 flex flex-wrap items-baseline gap-x-8 gap-y-3 border-t-[1.5px] border-rule pt-5 text-[16px] text-ink-2">

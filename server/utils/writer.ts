@@ -1,11 +1,17 @@
 import { z } from 'zod'
+import { similar } from '#shared/similar'
+import { zoomOf } from '#shared/zoom'
 import { today, type Memory, type Visual } from '#shared/types'
 
+const BOX = 'four numbers x, y, w, h in percent of the screen (0 to 100)'
+
 const Slide = z.object({
-  kind: z.enum(['cover', 'shot', 'text', 'cta']),
+  kind: z.enum(['cover', 'shot', 'text', 'cta']).describe('Use shot only when the slide is about something the reader must see on a screen; otherwise text. Most carousels need one or two shot slides at most.'),
   headline: z.string().describe('cover and cta: the big line. Wrap one phrase in *asterisks* to set it in the brand accent.'),
   caption: z.string().describe('shot and text slides: one short sentence. cover: the line under the headline. cta: empty.'),
   screen: z.string().describe('shot slides and optionally the cover: the id of a screen from the list. Otherwise empty.'),
+  crop: z.array(z.number()).describe(`shot slides: the part of the screen this slide is about, as ${BOX}, wide enough to read at phone size (usually 25 to 60 wide). [0,0,100,100] only when the whole screen is the point. Empty otherwise.`),
+  ring: z.array(z.number()).describe(`shot slides: a tight box around the one thing to circle (a status, a button, a line of text), as ${BOX}, inside the crop. Empty when nothing needs circling.`),
 })
 
 const Frame = z.object({
@@ -25,7 +31,16 @@ const Draft = z.object({
   frames: z.array(Frame).describe('clip only, when no recorded clip fits: 4 to 5 frames. Empty otherwise.'),
   recording: z.string().describe('clip only: the id of a recorded clip from the list, when one shows this post\'s moment. Its own captions are used. Else empty.'),
   imageHeadline: z.string().describe('image only: the headline on the image, with one *accent* phrase. Empty otherwise.'),
-  imageScreen: z.string().describe('image only: the screen id to show. Empty otherwise.'),
+  imageScreen: z.string().describe('image moment only: the screen id to show. Empty otherwise.'),
+  imageLayout: z.enum(['type', 'graphic', 'moment']).describe('image only. type: the words are the picture (a sharp line, a repeated question, a rule). graphic: a simple drawn idea (see imageMotif). moment: ONLY when the post is about one specific thing on a screen that the reader must see, and at most one image in the whole batch. Prefer type or graphic; most posts need no screen.'),
+  imageSub: z.string().describe('image only: one short supporting line, or empty'),
+  imageLines: z.array(z.string()).describe('type only: 2 to 6 short lines that repeat and build, the way the reader lives it (e.g. "is anyone on this?", "anyone??", "who has it?"). The last line is the turn. No names. Empty otherwise.'),
+  imageAnswer: z.string().describe('type only: the answer under the lines, with one *accent* phrase (e.g. "*You can stop asking.*"). Empty otherwise.'),
+  imageMotif: z.enum(['many-one', 'crossed', 'number']).describe('graphic only. many-one: many small things and one that matters (many questions, one "taken"). crossed: old ways struck through, one kept. number: one real number or time that tells the story. Ignored for other layouts.'),
+  imageItems: z.array(z.string()).describe('graphic only. many-one: 6 to 9 tiny labels for the many (e.g. "?", "??"). crossed: 3 to 4 old ways, a few words each. number: 1 to 2 tiny context words. Empty otherwise.'),
+  imageKey: z.string().describe('graphic only: the one thing. many-one: the label on the one that matters (e.g. "taken"). crossed: the kept way. number: the number or time itself (e.g. "22:52"). Empty otherwise.'),
+  imageCrop: z.array(z.number()).describe(`image only: the part of the screen the post is about, as ${BOX}, wide enough to read at phone size. [0,0,100,100] only when the whole screen is the point.`),
+  imageRing: z.array(z.number()).describe(`image only: a tight box around the one thing to circle, as ${BOX}, inside the crop. Empty when nothing needs circling.`),
   x: z.string().describe('the X post, 280 characters at most including the link. Its last line before the link is a short question to the reader or the first thing to try; cut words from the middle to make room.'),
   linkedin: z.string().describe('the LinkedIn post; the first 210 characters must make people click "see more"'),
   facebook: z.string().describe('the Facebook post, written for people who follow the page: conversational, the first 125 characters carry it on a phone; no hashtags'),
@@ -38,8 +53,8 @@ const Drafts = z.object({ drafts: z.array(Draft) })
 const DraftsNoInstagram = z.object({ drafts: z.array(Draft.omit({ instagram: true })) })
 
 const Verdict = z.object({
-  keep: z.array(z.object({ index: z.number().int(), flag: z.string().describe('one short sentence, only for a fact a person must confirm in the real world before posting (e.g. a made-up name or time). Never notes about formatting, links, screen ids, scores or what to fix. Usually empty.'), x: z.string().describe('only when this X post fails line 6: the full corrected X post, same text with its last line before the link turned into a question or a first thing to try, 280 characters at most. Else empty.') }))
-    .describe('the drafts worth posting, best first, 3 to 5 of them'),
+  keep: z.array(z.object({ index: z.number().int(), flag: z.string().describe('one short sentence, only for a fact a person must confirm in the real world before posting (e.g. a made-up name or time). Never notes about formatting, links, screen ids, scores or what to fix. Usually empty.'), x: z.string().describe('only when this X post fails line 6: the full corrected X post, same text with its last line before the link turned into a question or a first thing to try, 280 characters at most. Else empty.'), score: z.number().int().describe('the draft\'s total on the seven scorecard lines, 7 to 70') }))
+    .describe('the drafts worth posting, best first, as many as the batch asks for and no more'),
   drop: z.array(z.object({ index: z.number().int(), reason: z.string().describe('one plain sentence: why it is not good enough') })),
 })
 
@@ -56,8 +71,9 @@ ${rules || '- Plain, specific, calm.'}
 What good looks like:
 - Every post names something real the product does. Nothing a competitor could also say.
 - Each platform gets its own version, written for how people read there, not one text cut down.
+- Never name people: no customer, user or teammate names, not even ones shown on the screens (those are demo data). Say "a customer", "your support lead", "a teammate".
 - No hype words, no exclamation marks, no emoji unless the voice rules allow them, no claims the site does not support. Never invent customers, numbers or quotes as if they were real.
-- Visuals show the real product: use the screens provided, by id. A carousel is one idea per slide.
+- Visuals carry the idea, not the app. Most posts need no screen: let the words or a simple drawn idea be the picture. Show a screen only when the post is about something on it, and then crop to that part. A carousel is one idea per slide.
 - A slide or frame caption must match what its screen actually shows. If no screen shows a moment (an action, a result), make that a text slide or frame instead of pairing it with an unrelated screen. Never use the same screen for two different moments in one post.
 - X, LinkedIn and Facebook posts end with the product's link. Instagram says "link in bio" instead.
 
@@ -78,7 +94,7 @@ How launches that win write (from Product Hunt day winners; the quoted lines sho
 - The last line before the link is never a feature statement. It is a question to the reader, the first thing to try ("Hand it one bug from your inbox and watch where it goes."), or the honest state of things.
 - End with a reason to act or a real question to the reader, never a slogan. A question must be one people want to answer about their own work ("What was the worst part for you?", "If you could see everything your team's AI touched today, would you like what you saw?"). Or give the first two or three things to try.
 - Never explain setup, commands, file formats or docs unless the post is a tip for people who already use the product. Readers care what changes for them, not how it is built.
-- Visuals: the cover carries the hook as a short result line, and the next slides show the real product. Each slide is one benefit headline of at most two short lines over a large, real screen; a concept the screens cannot show (what connects to what) becomes a simple text slide. A "three steps" slide works when setup is the doubt. Each slide earns its place; cut any slide that only repeats the caption.
+- Visuals: the cover carries the hook as a short result line, and the next slides show the real product. Each slide is one short line; add a screen only when the slide is about something on it, cropped to that part. A "three steps" slide works when setup is the doubt. Each slide earns its place; cut any slide that only repeats the caption.
 - Vary the shape across posts: not every post is hook, list, link.`
 }
 
@@ -94,7 +110,7 @@ Keep only drafts that score 7 or more on every line. Rank by total. If fewer tha
 
 export async function writePosts(env: Env, productId: string, progress: Progress) {
   const db = env.DB
-  const p = await db.prepare('SELECT name, url, memory, status FROM products WHERE id = ?').bind(productId).first<{ name: string; url: string; memory: string; status: string }>()
+  const p = await db.prepare('SELECT name, url, memory, status, posts_per_week FROM products WHERE id = ?').bind(productId).first<{ name: string; url: string; memory: string; status: string; posts_per_week: number }>()
   if (!p) throw new Error('The product was deleted.')
   if (p.status !== 'ready') throw new Error('Read the product first.')
   const memory = JSON.parse(p.memory) as Memory
@@ -106,11 +122,15 @@ export async function writePosts(env: Env, productId: string, progress: Progress
   const clips = (await db.prepare('SELECT id, title, why, captions, duration FROM clips WHERE product_id = ? AND use = 1').bind(productId).all<{ id: string; title: string; why: string; captions: string; duration: number }>()).results
   const todays = (await db.prepare('SELECT id, title, rank, status, replaced_at, EXISTS (SELECT 1 FROM postings WHERE post_id = posts.id) AS posted FROM posts WHERE product_id = ? AND day = ?').bind(productId, day).all<{ id: string; title: string; rank: number; status: string; replaced_at: number | null; posted: number }>()).results
   const already = todays.map(r => r.title)
-  // A day holds at most 5. Approved or posted ones stay; new ideas replace the untouched drafts, which stay in "all posts" as replaced.
+  // A batch holds the product's posts per week. Approved or posted ones stay; new ideas replace the untouched drafts, which stay in "all posts" as replaced.
+  const size = Math.max(1, Math.min(14, p.posts_per_week || 5))
   const held = todays.filter(r => !r.replaced_at && (r.status === 'approved' || r.posted))
   const loose = todays.filter(r => !r.replaced_at && !held.includes(r))
-  const slots = 5 - held.length
-  if (slots <= 0) throw new Error('Today already has 5 approved or posted posts.')
+  const slots = size - held.length
+  if (slots <= 0) throw new Error(`This batch already has ${size} approved or posted posts.`)
+  const ideas = Math.min(14, Math.max(7, slots + 3))
+  // Everything written in the last 90 days, so a new idea never repeats an old one in other words.
+  const past = (await db.prepare('SELECT title, hook FROM posts WHERE product_id = ? AND created_at > ? ORDER BY created_at DESC LIMIT 200').bind(productId, Date.now() - 90 * 86_400_000).all<{ title: string; hook: string }>()).results
   const used = (memory.anglesUsed ?? []).slice(-30)
   // What shipped in the last two weeks, from the local repo. Only things a customer can notice belong in a post.
   const shipped = (await db.prepare('SELECT subject, at FROM shipped WHERE product_id = ? AND at > ? ORDER BY at DESC LIMIT 40').bind(productId, Date.now() - 14 * 86400_000).all<{ subject: string; at: number }>()).results
@@ -126,8 +146,9 @@ export async function writePosts(env: Env, productId: string, progress: Progress
       { type: 'text', text: 'Screens you can use, by id:' },
       ...shots.flatMap((s, i) => images[i] ? [{ type: 'text' as const, text: `id ${s.id}: ${s.label}${s.source === 'upload' ? ' (added by the team)' : s.source === 'local' ? ' (from the latest local build)' : ''}` }, { type: 'image' as const, data: images[i]!, mime: s.mime as 'image/png' }] : []),
       ...(clips.length ? [{ type: 'text' as const, text: `Recorded clips (real screen recordings of the app being used), by id. A clip post should use one of these when it fits:\n${clips.map(c => `id ${c.id}: "${c.title}", ${Math.round(c.duration)}s. ${c.why} Captions: ${(JSON.parse(c.captions) as { cap: string }[]).map(x => x.cap).join(' / ')}`).join('\n')}` }] : []),
-      { type: 'text', text: `Write 7 different post ideas for today (${day}). Mix formats: at least one carousel, one clip and one image.
+      { type: 'text', text: `Write ${ideas} different post ideas for this batch (${day}). Mix formats: at least one carousel, one clip and one image.
 Angles used recently, do not repeat them: ${used.map(a => `"${a.title}" (${a.pattern})`).join(', ') || 'none'}.
+Already posted or written in the last 90 days. Never repeat one of these ideas, even in other words: ${past.map(x => `"${x.title}" (${x.hook})`).join('; ') || 'none'}.
 Already written today: ${already.join(', ') || 'none'}.${shipped.length ? `
 
 Shipped recently, from the code history (newest first). Prefer a post about one of these when a customer would notice it; ignore internal changes:
@@ -147,38 +168,64 @@ ${memory.repo.readme.slice(0, 4000)}` : ''}` },
     parts: [{ type: 'text', text: `You are the team's strict editor. Keep only posts someone would post with at most a small edit; rank them best first. Drop anything generic, off-voice, unsupported by what the product does, or too close to another kept post.
 
 ${SCORECARD}
+This batch needs ${slots} posts: keep at most ${slots + 2}, best first, so near-copies can be dropped later.
 
 ${drafts.map((d, i) => `#${i} [${d.format}] ${d.title}\nhook: ${d.hook}\nvisual: ${d.format === 'carousel' ? d.slides.map(s => s.headline || s.caption).join(' | ') : d.format === 'image' ? d.imageHeadline : d.recording ? `recorded clip ${d.recording}` : d.frames.map(f => f.caption).join(' | ')}\nX: ${d.x}\nLinkedIn: ${d.linkedin}`).join('\n\n')}` }],
   })
 
   const valid = new Set(shots.map(s => s.id))
+  const dims = new Map((await db.prepare('SELECT id, w, h FROM shots WHERE product_id = ?').bind(productId).all<{ id: string; w: number; h: number }>()).results.map(r => [r.id, r]))
+  const zoom = (id: string, crop: number[], ring: number[]) => zoomOf(dims.get(id), crop, ring)
   const screen = (id: string) => (valid.has(id) ? id : shots[0]?.id ?? '')
   const visualOf = (d: Omit<z.infer<typeof Draft>, 'instagram'>): Visual => {
-    if (d.format === 'carousel') return { format: 'carousel', slides: d.slides.map((s, i) => s.kind === 'cover' ? { kind: 'cover', hl: s.headline, sub: s.caption, shot: valid.has(s.screen) ? s.screen : undefined }
+    if (d.format === 'carousel') return { format: 'carousel', look: 'paper', slides: d.slides.map((s, i) => s.kind === 'cover' ? { kind: 'cover', hl: s.headline, sub: s.caption, shot: valid.has(s.screen) ? s.screen : undefined }
       : s.kind === 'cta' ? { kind: 'cta', hl: s.headline, url: new URL(p.url).host }
-      : s.kind === 'shot' ? { kind: 'shot', n: String(i).padStart(2, '0'), cap: s.caption, shot: screen(s.screen) }
+      : s.kind === 'shot' ? { kind: 'shot', n: String(i).padStart(2, '0'), cap: s.caption, shot: screen(s.screen), ...zoom(screen(s.screen), s.crop, s.ring) }
       : { kind: 'text', n: String(i).padStart(2, '0'), cap: s.caption }) }
     const rec = d.format === 'clip' ? clips.find(c => c.id === d.recording) : undefined
     if (rec) return { format: 'clip', video: rec.id, frames: (JSON.parse(rec.captions) as { at: number; cap: string }[]).map(c => ({ cap: c.cap, at: c.at })) }
     if (d.format === 'clip') return { format: 'clip', frames: d.frames.map(f => ({ time: f.time || undefined, cap: f.caption, shot: valid.has(f.screen) ? f.screen : undefined, code: f.code || undefined })) }
-    return { format: 'image', hl: d.imageHeadline, shot: screen(d.imageScreen) }
+    const shot = screen(d.imageScreen)
+    const base = { format: 'image' as const, hl: d.imageHeadline, shot, layout: d.imageLayout, sub: d.imageSub || undefined }
+    if (d.imageLayout === 'type') return { ...base, lines: d.imageLines.slice(0, 6), answer: d.imageAnswer || undefined }
+    if (d.imageLayout === 'graphic') return { ...base, motif: d.imageMotif, items: d.imageItems.slice(0, 9), key: d.imageKey }
+    return { ...base, ...zoom(shot, d.imageCrop, d.imageRing) }
   }
 
   const now = Date.now()
   const start = Math.max(-1, ...todays.map(r => r.rank)) + 1
-  const stmts = verdict.keep.slice(0, slots).filter(k => drafts[k.index]).map((k, rank) => {
+  // Drop near-copies of anything already written, and of each other, before saving.
+  const keepers: typeof verdict.keep = []
+  for (const k of verdict.keep) {
+    const d = drafts[k.index]
+    if (!d) continue
+    const seen = [...past, ...keepers.map(x => drafts[x.index]!)]
+    if (seen.some(x => similar(x.title, d.title) || similar(x.hook, d.hook))) continue
+    keepers.push(k)
+  }
+  // A screen only when needed: at most one image per batch shows one; the rest become type posts from their own line.
+  let moments = 0
+  for (const k of keepers) {
+    const d = drafts[k.index]!
+    if (d.format === 'image' && d.imageLayout === 'moment' && ++moments > 1) {
+      d.imageLayout = 'type'
+      d.imageLines = [d.imageHeadline.replace(/\*/g, '')]
+      d.imageAnswer = d.imageSub
+    }
+  }
+  const stmts = keepers.slice(0, slots).map((k, rank) => {
     const d = drafts[k.index]!
     const copy = { X: k.x || d.x, LinkedIn: d.linkedin, Facebook: d.facebook, ...('instagram' in d && d.instagram ? { Instagram: d.instagram } : {}), ...(d.reddit ? { Reddit: d.reddit } : {}) }
     const flag = d.usesExampleDetails || k.flag || null
-    return db.prepare('INSERT INTO posts (id, product_id, day, rank, format, pattern, title, why, flag, hook, copy, visual, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)')
-      .bind(newId(), productId, day, start + rank, d.format, d.pattern, d.title.toLowerCase(), d.why, flag, d.hook, JSON.stringify(copy), JSON.stringify(visualOf(d)), now)
+    return db.prepare('INSERT INTO posts (id, product_id, day, rank, format, pattern, title, why, flag, hook, copy, visual, score, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)')
+      .bind(newId(), productId, day, start + rank, d.format, d.pattern, d.title.toLowerCase(), d.why, flag, d.hook, JSON.stringify(copy), JSON.stringify(visualOf(d)), k.score ?? null, now)
   })
   const drops = verdict.drop.filter(x => drafts[x.index]).map(x => db.prepare('INSERT INTO dropped (id, product_id, day, title, reason) VALUES (?, ?, ?, ?, ?)')
     .bind(newId(), productId, day, drafts[x.index]!.hook, x.reason))
   if (!stmts.length) throw new Error('The quality check kept nothing today. Try again, or add voice rules so it knows what good looks like.')
-  const kept = verdict.keep.slice(0, slots).map(k => drafts[k.index]).filter(Boolean).map(d => ({ title: d!.title, pattern: d!.pattern, day }))
+  const kept = keepers.slice(0, slots).map(k => drafts[k.index]).filter(Boolean).map(d => ({ title: d!.title, pattern: d!.pattern, day }))
   memory.anglesUsed = [...(memory.anglesUsed ?? []), ...kept].slice(-60)
-  const swap = loose.map(r => db.prepare('UPDATE posts SET replaced_at = ? WHERE id = ?').bind(now, r.id))
+  const swap = loose.map(r => db.prepare("UPDATE posts SET replaced_at = ? WHERE id = ? AND status = 'draft' AND NOT EXISTS (SELECT 1 FROM postings WHERE post_id = posts.id)").bind(now, r.id))
   await progress('saving')
   await db.batch([...swap, ...stmts, ...drops, db.prepare('UPDATE products SET memory = ?, updated_at = ? WHERE id = ?').bind(JSON.stringify(memory), now, productId)])
   await progress(`kept ${stmts.length}, dropped ${drops.length}`)
