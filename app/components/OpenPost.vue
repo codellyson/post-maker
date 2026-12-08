@@ -2,7 +2,7 @@
 import { FOLD, LIMITS, PLATFORMS, type Platform, type Post, type Product } from '#shared/types'
 
 const props = defineProps<{ post: Post; product: Product }>()
-const emit = defineEmits<{ changed: [] }>()
+const emit = defineEmits<{ changed: []; delete: [] }>()
 const me = useMe()
 const platforms = computed(() => PLATFORMS.filter(p => props.post.copy[p]))
 const platform = ref<Platform>('Facebook')
@@ -133,6 +133,7 @@ async function publish(now: boolean) {
       <button class="btn btn-ghost btn-sm" :disabled="!!busy" @click="asking = !asking">mark posted</button>
       <button v-if="post.status === 'approved' && !post.postings.length" class="btn btn-ghost btn-sm" :disabled="!!busy" :aria-busy="busy === 'DELETE approve'" @click="act('approve', 'DELETE', undefined, 'Back to waiting for review.')">undo approve</button>
       <button v-if="post.postings.length" class="btn btn-ghost btn-sm" :disabled="!!busy" :aria-busy="busy === 'DELETE posted'" @click="act('posted', 'DELETE')">undo posted</button>
+      <button class="btn btn-ghost btn-sm ml-auto" :disabled="!!busy" @click="emit('delete')">delete</button>
     </div>
     <div v-if="asking" class="grid max-w-[420px] gap-2.5 border-[1.5px] border-ink p-3.5">
       <span>Where did you post it?</span>

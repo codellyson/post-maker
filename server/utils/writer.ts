@@ -46,14 +46,13 @@ const Draft = z.object({
   facebook: z.string().describe('the Facebook post, written for people who follow the page: conversational, the first 125 characters carry it on a phone; no hashtags'),
   instagram: z.string().describe('the Instagram caption; the first 125 characters carry it; a few relevant hashtags at the end'),
   reddit: z.string().describe('a Reddit post as "Title: ...\\n\\nBody: ..." only when the angle suits a community, else empty'),
-  usesExampleDetails: z.string().describe('if the post uses made-up details (times, names, numbers), name them in one short sentence, e.g. "The names and times are a demo; swap in a real case or keep it labelled as a demo." Else empty.'),
 })
 
 const Drafts = z.object({ drafts: z.array(Draft) })
 const DraftsNoInstagram = z.object({ drafts: z.array(Draft.omit({ instagram: true })) })
 
 const Verdict = z.object({
-  keep: z.array(z.object({ index: z.number().int(), flag: z.string().describe('one short sentence, only for a fact a person must confirm in the real world before posting (e.g. a made-up name or time). Never notes about formatting, links, screen ids, scores or what to fix. Usually empty.'), x: z.string().describe('only when this X post fails line 6: the full corrected X post, same text with its last line before the link turned into a question or a first thing to try, 280 characters at most. Else empty.'), score: z.number().int().describe('the draft\'s total on the seven scorecard lines, 7 to 70') }))
+  keep: z.array(z.object({ index: z.number().int(), flag: z.string().describe('one short sentence, only when the post states a real-world fact the team must confirm before posting (a price, a date, a customer result, a claim the site does not show). Never for general scenes, formatting, links, screen ids, scores or what to fix. Almost always empty.'), x: z.string().describe('only when this X post fails line 6: the full corrected X post, same text with its last line before the link turned into a question or a first thing to try, 280 characters at most. Else empty.'), score: z.number().int().describe('the draft\'s total on the seven scorecard lines, 7 to 70') }))
     .describe('the drafts worth posting, best first, as many as the batch asks for and no more'),
   drop: z.array(z.object({ index: z.number().int(), reason: z.string().describe('one plain sentence: why it is not good enough') })),
 })
@@ -72,6 +71,7 @@ What good looks like:
 - Every post names something real the product does. Nothing a competitor could also say.
 - Each platform gets its own version, written for how people read there, not one text cut down.
 - Never name people: no customer, user or teammate names, not even ones shown on the screens (those are demo data). Say "a customer", "your support lead", "a teammate".
+- Keep scenes general so they are true for any team: "late in the day", "a few hours later", "most of the week", not invented clock times, dates, counts or prices. A number appears only when the site itself states it.
 - No hype words, no exclamation marks, no emoji unless the voice rules allow them, no claims the site does not support. Never invent customers, numbers or quotes as if they were real.
 - Visuals carry the idea, not the app. Most posts need no screen: let the words or a simple drawn idea be the picture. Show a screen only when the post is about something on it, and then crop to that part. A carousel is one idea per slide.
 - A slide or frame caption must match what its screen actually shows. If no screen shows a moment (an action, a result), make that a text slide or frame instead of pairing it with an unrelated screen. Never use the same screen for two different moments in one post.
@@ -216,7 +216,7 @@ ${drafts.map((d, i) => `#${i} [${d.format}] ${d.title}\nhook: ${d.hook}\nvisual:
   const stmts = keepers.slice(0, slots).map((k, rank) => {
     const d = drafts[k.index]!
     const copy = { X: k.x || d.x, LinkedIn: d.linkedin, Facebook: d.facebook, ...('instagram' in d && d.instagram ? { Instagram: d.instagram } : {}), ...(d.reddit ? { Reddit: d.reddit } : {}) }
-    const flag = d.usesExampleDetails || k.flag || null
+    const flag = k.flag || null
     return db.prepare('INSERT INTO posts (id, product_id, day, rank, format, pattern, title, why, flag, hook, copy, visual, score, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)')
       .bind(newId(), productId, day, start + rank, d.format, d.pattern, d.title.toLowerCase(), d.why, flag, d.hook, JSON.stringify(copy), JSON.stringify(visualOf(d)), k.score ?? null, now)
   })

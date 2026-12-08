@@ -64,7 +64,23 @@ function reload() { loadError.value = ''; data.value = null; load().catch(e => (
 watch(current, reload, { immediate: true })
 // The best tile wears the product's colour; the rest step through the other fills.
 const tileFill = (i: number) => fill(FILLS[(FILLS.indexOf(product.value!.colour) + i) % FILLS.length]!)
-const post = computed(() => data.value?.posts.find(p => p.id === selected.value))
+const { hidden, remove } = useDeletePosts(load)
+const todays = computed(() => (data.value?.posts ?? []).filter(p => !hidden.value.has(p.id)))
+const post = computed(() => todays.value.find(p => p.id === selected.value))
+function del(p: NonNullable<typeof post.value>) {
+  const rest = todays.value.filter(q => q.id !== p.id)
+  selected.value = rest[Math.min(todays.value.indexOf(p), rest.length - 1)]?.id ?? null
+  remove([p])
+}
+// Delete or Backspace deletes the open post, unless typing.
+function onKey(e: KeyboardEvent) {
+  if ((e.key !== 'Delete' && e.key !== 'Backspace') || !post.value) return
+  if ((e.target as HTMLElement).closest('input, textarea, select, [contenteditable]')) return
+  e.preventDefault()
+  del(post.value)
+}
+onMounted(() => addEventListener('keydown', onKey))
+onBeforeUnmount(() => removeEventListener('keydown', onKey))
 // When the post panel sits under the tiles (narrow screens), opening a tile brings the panel into view.
 const panel = ref<HTMLElement>()
 function pick(id: string) {
@@ -72,7 +88,7 @@ function pick(id: string) {
   navigateTo({ query: { post: id } }, { replace: true })
   if (!matchMedia('(min-width: 64rem)').matches) nextTick(() => panel.value?.scrollIntoView({ behavior: 'smooth' }))
 }
-const ready = computed(() => data.value?.posts.filter(p => !p.postings.length).length ?? 0)
+const ready = computed(() => todays.value.filter(p => !p.postings.length).length)
 const dateLabel = computed(() => data.value ? new Date(`${data.value.day}T12:00:00Z`).toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short' }) : '')
 </script>
 
@@ -107,16 +123,16 @@ const dateLabel = computed(() => data.value ? new Date(`${data.value.day}T12:00:
         <JobLines :lines="lines" :running="true" />
         <button v-if="jobId" class="btn btn-ghost btn-sm justify-self-start" :disabled="stopping" :aria-busy="stopping" @click="stop">{{ stopping ? 'stopping after this step…' : 'stop' }}</button>
       </div>
-      <div v-else-if="!data.posts.length" class="grid max-w-[720px] gap-5">
+      <div v-else-if="!todays.length" class="grid max-w-[720px] gap-5">
         <p class="text-[21px] text-ink-2">Nothing written for today. The weekly batch runs Monday mornings, or write now.</p>
         <button class="btn justify-self-start" @click="write">write today’s posts <Icon name="play" /></button>
       </div>
       <div v-else class="grid grid-cols-1 items-start gap-9 lg:grid-cols-[minmax(0,400px)_minmax(0,1fr)] xl:grid-cols-[minmax(0,600px)_minmax(0,1fr)]">
         <div class="grid min-w-0 grid-cols-1">
           <div class="grid grid-cols-3 gap-2.5" role="group" aria-label="Today's posts">
-            <PostTile v-for="(p, i) in data.posts" :key="p.id" :post="p" :i="i" :wide="i === 0" :selected="p.id === selected" :fill="tileFill(i)" :product-id="product.id" @click="pick(p.id)" />
+            <PostTile v-for="(p, i) in todays" :key="p.id" :post="p" :i="i" :wide="i === 0" :selected="p.id === selected" :fill="tileFill(i)" :product-id="product.id" @click="pick(p.id)" />
           </div>
-          <button v-if="data.posts.filter(p => p.status === 'approved' || p.postings.length).length < 5" class="btn btn-ghost btn-sm mt-3 justify-self-start" @click="write">more ideas <Icon name="play" /></button>
+          <button v-if="todays.filter(p => p.status === 'approved' || p.postings.length).length < 5" class="btn btn-ghost btn-sm mt-3 justify-self-start" @click="write">more ideas <Icon name="play" /></button>
           <section v-if="data.dropped.length" id="dropped" class="mt-10 grid content-start gap-4">
             <h2 class="m-0 border-b-[1.5px] border-cyan pb-3 text-[30px] leading-none font-light text-cyan">dropped by the quality check</h2>
             <ul class="m-0 grid list-none gap-2.5 p-0">
@@ -124,7 +140,7 @@ const dateLabel = computed(() => data.value ? new Date(`${data.value.day}T12:00:
             </ul>
           </section>
         </div>
-        <div ref="panel" class="scroll-mt-20 md:scroll-mt-4 lg:sticky lg:top-[18px]"><OpenPost v-if="post" :post="post" :product="product" @changed="load" /></div>
+        <div ref="panel" class="scroll-mt-20 md:scroll-mt-4 lg:sticky lg:top-[18px]"><OpenPost v-if="post" :post="post" :product="product" @changed="load" @delete="del(post)" /></div>
       </div>
     </template>
     <div v-else-if="loadError" class="grid max-w-[720px] gap-4"><p class="m-0 text-[19px]">Today’s posts did not load: {{ loadError }}</p><button class="btn btn-ghost justify-self-start" @click="reload">try again <Icon name="play" /></button></div>
