@@ -65,6 +65,8 @@ const stateText = (p: Post) => p.postings.length ? `posted on ${[...new Set(p.po
 
 // Pick several: approve them, or schedule them one per day at a set time.
 const toggle = (id: string) => { const s = new Set(picked.value); s.has(id) ? s.delete(id) : s.add(id); picked.value = s }
+const allPicked = computed(() => shown.value.length > 0 && shown.value.every(p => picked.value.has(p.id)))
+const pickAll = () => { picked.value = allPicked.value ? new Set() : new Set(shown.value.map(p => p.id)) }
 const bulk = ref<string | null>(null)
 const pickedPosts = computed(() => shown.value.filter(p => picked.value.has(p.id)))
 async function approveAll() {
@@ -75,6 +77,28 @@ async function approveAll() {
     picked.value = new Set()
     await load()
   } catch (e) { toast(errorText(e)) } finally { bulk.value = null }
+}
+const confirmDelete = ref(false)
+watch(picked, () => (confirmDelete.value = false))
+async function deleteAll() {
+  bulk.value = 'delete'
+  const list = pickedPosts.value
+  let done = 0
+  const skipped: string[] = []
+  try {
+    for (const p of list) {
+      if (scheduledOnly(p)) { skipped.push(p.title); continue }
+      await $fetch(`/api/posts/${p.id}`, { method: 'DELETE' })
+      done++
+    }
+    toast(skipped.length ? `Deleted ${done}. ${skipped.length} scheduled ${skipped.length === 1 ? 'post was' : 'posts were'} kept: take them off the schedule first.` : `Deleted ${done}.`)
+  } catch (e) {
+    toast(`Deleted ${done}, then: ${errorText(e)}`)
+  } finally {
+    picked.value = new Set()
+    bulk.value = null
+    await load()
+  }
 }
 const tomorrowSix = () => { const d = new Date(); d.setDate(d.getDate() + 1); d.setHours(18, 0, 0, 0); return new Date(d.getTime() - d.getTimezoneOffset() * 60_000).toISOString().slice(0, 16) }
 const startAt = ref(tomorrowSix())
@@ -124,6 +148,7 @@ async function scheduleAll() {
         {{ s === 'waiting' ? 'waiting for review' : s }} <span class="text-[15px] text-ink-3 tabular-nums">{{ count(s) }}</span>
       </button>
       <label class="flex items-center gap-2 text-[16px] text-ink-2"><input v-model="noFlags" type="checkbox" class="size-[16px] accent-cyan"> no flags</label>
+      <label v-if="shown.length" class="flex items-center gap-2 text-[16px] text-ink-2"><input type="checkbox" class="size-[16px] accent-cyan" :checked="allPicked" @change="pickAll"> pick all {{ shown.length }}</label>
     </div>
 
     <div v-if="picked.size" class="sticky top-0 z-[5] mb-5 flex flex-wrap items-end gap-2.5 bg-ground py-3 max-md:top-0">
@@ -134,6 +159,8 @@ async function scheduleAll() {
         <label class="field !gap-1 text-[14px]" for="bulk-every">then every<span class="flex items-center gap-2"><input id="bulk-every" v-model.number="everyDays" class="input !w-[70px] !py-2 !text-[16px]" type="number" min="1" max="7"> days</span></label>
         <button class="btn btn-sm" :disabled="!!bulk" :aria-busy="bulk === 'schedule'" @click="scheduleAll">schedule {{ picked.size }}</button>
       </template>
+      <button v-if="!confirmDelete" class="btn btn-ghost btn-sm" :disabled="!!bulk" @click="confirmDelete = true">delete</button>
+      <span v-else class="flex flex-wrap items-center gap-2.5"><span class="pb-0 text-[15px]">delete {{ picked.size }} for good?</span><button class="btn btn-sm !border-magenta !bg-magenta" :disabled="!!bulk" :aria-busy="bulk === 'delete'" @click="deleteAll">yes, delete</button><button class="btn btn-ghost btn-sm" :disabled="!!bulk" @click="confirmDelete = false">keep them</button></span>
       <button class="btn btn-ghost btn-sm" :disabled="!!bulk" @click="picked = new Set()">clear</button>
     </div>
 
