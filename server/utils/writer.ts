@@ -22,7 +22,7 @@ const Frame = z.object({
 })
 
 const Draft = z.object({
-  pattern: z.string().describe('the post pattern, e.g. "Result first", "The painful moment", "Before and after", "Press one thing", "Like X, for Y", "What it replaces", "Why I built it", "Three steps", "Tip"'),
+  pattern: z.string().describe('the post pattern, e.g. "Result first", "The painful moment", "Before and after", "Press one thing", "Like X, for Y", "What it replaces", "Why I built it", "Three steps"'),
   title: z.string().describe('a short lowercase name for the post, 2 to 6 words'),
   why: z.string().describe('one sentence for the team: why this post and format should work'),
   hook: z.string().describe('the first line a reader sees'),
@@ -67,6 +67,14 @@ Who it is for: ${m.who ?? 'unknown'}
 Voice rules:
 ${rules || '- Plain, specific, calm.'}
 
+Every post is a reminder, not an episode. This comes before every other rule:
+- The reader has never seen another post and does not know ${name}. In a few seconds they must know what ${name} is, who it is for and what it does for them.
+- Every version on every platform names ${name} and says in one plain sentence what it does for the reader, using "What it does" above. Say that same promise in nearly the same words each time; repeating it is the point. On X it can be half a line.
+- What changes from post to post is the way in: a different problem, doubt or use that leads to the same promise. Never a next chapter: no "here", "it", "the rule we hold to" or "as we said" that needs an earlier post to make sense.
+- No in-house words a newcomer would not know. Say what the thing is instead of its name inside the product.
+- At most two sentences of scene before the promise. State the problem; do not tell a story about it.
+- The picture carries it too: the image's answer or supporting line, the last clip frame, or the slide before the cta says what the reader gets from ${name}.
+
 What good looks like:
 - Every post names something real the product does. Nothing a competitor could also say.
 - Each platform gets its own version, written for how people read there, not one text cut down.
@@ -90,23 +98,25 @@ How launches that win write (from Product Hunt day winners; the quoted lines sho
 - Show the before and after: the messy way people do it today, then the same job with the product.
 - Speak like the maker telling a peer why it exists: first person, a real reason, a real detail. Real numbers only if the site states them.
 - Answer the doubt a reader will have (privacy, setup time, price, "why not just use X") before they ask.
-- Write the middle as what the reader sees or does ("You open the board: the checkout bug is with Sam, handed in an hour ago, waiting for you."), not "In ${name}, X does Y". Name the product at most once in the body. No lists of features.
+- Write the middle as what the reader sees or does ("You open the board: the checkout bug is with Sam, handed in an hour ago, waiting for you."). No lists of features.
 - The last line before the link is never a feature statement. It is a question to the reader, the first thing to try ("Hand it one bug from your inbox and watch where it goes."), or the honest state of things.
 - End with a reason to act or a real question to the reader, never a slogan. A question must be one people want to answer about their own work ("What was the worst part for you?", "If you could see everything your team's AI touched today, would you like what you saw?"). Or give the first two or three things to try.
-- Never explain setup, commands, file formats or docs unless the post is a tip for people who already use the product. Readers care what changes for them, not how it is built.
+- Never explain setup, commands, file formats or docs. Readers care what changes for them, not how it is built.
 - Visuals: the cover carries the hook as a short result line, and the next slides show the real product. Each slide is one short line; add a screen only when the slide is about something on it, cropped to that part. A "three steps" slide works when setup is the doubt. Each slide earns its place; cut any slide that only repeats the caption.
 - Vary the shape across posts: not every post is hook, list, link.`
 }
 
-const SCORECARD = `Score each draft 1 to 10 on each line:
+const SCORECARD = `First, drop every draft that does not stand alone: someone who has never heard of the product must learn its name and what it does for them from the X post, the LinkedIn post and the Facebook post, each on its own. Also drop a draft that uses in-house words without saying what they are, or that reads like the next part of a story. No score saves it.
+
+Then score each draft 1 to 10 on each line:
 1. Stops the scroll: the first line alone makes the right reader stop (a result, a painful moment, or a sharp action), not a description.
 2. One idea: one sharp point, not a feature tour.
 3. Specific: names a real moment, screen or detail of this product that a competitor could not post.
 4. For the reader: about what changes for them, not how the product works inside.
 5. Visual earns it: the cover states the hook and each slide or frame shows something the text cannot.
 6. Reason to click: the X post's last line before the link is a question people will answer or a first thing to try. A feature statement there scores 4 at most.
-7. Shows, not tells: the middle is what the reader sees or does, not "In the product, X does Y" or a list of features.
-Keep only drafts that score 7 or more on every line. Rank by total. If fewer than 3 pass, keep the best 3. When a kept post fails only line 6 on X, write the corrected X post in its x field instead of describing the fix.`
+7. Shows, not tells: the middle is what the reader sees or does, not a list of features. The one sentence saying what the product does is required and never costs points.
+Keep only drafts that score 7 or more on every line. Rank by total. If fewer than 3 pass, keep the best 3 that stand alone. When a kept post fails only line 6 on X, write the corrected X post in its x field instead of describing the fix.`
 
 export async function writePosts(env: Env, productId: string, progress: Progress) {
   const db = env.DB
@@ -148,7 +158,7 @@ export async function writePosts(env: Env, productId: string, progress: Progress
       ...(clips.length ? [{ type: 'text' as const, text: `Recorded clips (real screen recordings of the app being used), by id. A clip post should use one of these when it fits:\n${clips.map(c => `id ${c.id}: "${c.title}", ${Math.round(c.duration)}s. ${c.why} Captions: ${(JSON.parse(c.captions) as { cap: string }[]).map(x => x.cap).join(' / ')}`).join('\n')}` }] : []),
       { type: 'text', text: `Write ${ideas} different post ideas for this batch (${day}). Mix formats: at least one carousel, one clip and one image.
 Angles used recently, do not repeat them: ${used.map(a => `"${a.title}" (${a.pattern})`).join(', ') || 'none'}.
-Already posted or written in the last 90 days. Never repeat one of these ideas, even in other words: ${past.map(x => `"${x.title}" (${x.hook})`).join('; ') || 'none'}.
+Already posted or written in the last 90 days. Keep the same promise, but do not open with one of these scenes or lines again, and never continue or refer to one: ${past.map(x => `"${x.title}" (${x.hook})`).join('; ') || 'none'}.
 Already written today: ${already.join(', ') || 'none'}.${shipped.length ? `
 
 Shipped recently, from the code history (newest first). Prefer a post about one of these when a customer would notice it; ignore internal changes:
@@ -170,7 +180,7 @@ ${memory.repo.readme.slice(0, 4000)}` : ''}` },
 ${SCORECARD}
 This batch needs ${slots} posts: keep at most ${slots + 2}, best first, so near-copies can be dropped later.
 
-${drafts.map((d, i) => `#${i} [${d.format}] ${d.title}\nhook: ${d.hook}\nvisual: ${d.format === 'carousel' ? d.slides.map(s => s.headline || s.caption).join(' | ') : d.format === 'image' ? d.imageHeadline : d.recording ? `recorded clip ${d.recording}` : d.frames.map(f => f.caption).join(' | ')}\nX: ${d.x}\nLinkedIn: ${d.linkedin}`).join('\n\n')}` }],
+${drafts.map((d, i) => `#${i} [${d.format}] ${d.title}\nhook: ${d.hook}\nvisual: ${d.format === 'carousel' ? d.slides.map(s => s.headline || s.caption).join(' | ') : d.format === 'image' ? d.imageHeadline : d.recording ? `recorded clip ${d.recording}` : d.frames.map(f => f.caption).join(' | ')}\nX: ${d.x}\nLinkedIn: ${d.linkedin}\nFacebook: ${d.facebook}`).join('\n\n')}` }],
   })
 
   const valid = new Set(shots.map(s => s.id))
